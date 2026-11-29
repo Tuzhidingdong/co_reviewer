@@ -2568,9 +2568,21 @@ def _validate_reference_citation_composites(plan: Mapping[str, Any]) -> list[str
         if not isinstance(target, Mapping):
             errors.append("%s points to a missing revision target." % label)
             continue
-        if target.get("reference_citation_delegations") or target.get("reference_citation_transaction_coverage"):
-            errors.append("%s cannot be combined with delegation or coverage on one prose target." % label)
+        if (
+            target.get("reference_citation_delegations")
+            or target.get("reference_citation_transaction_coverage")
+            or target.get("reference_citation_normalization") is not None
+        ):
+            errors.append("%s cannot be combined with delegation, coverage or legacy normalization on one prose target." % label)
         operation_id = row["citation_operation_id"]
+        delegated_ids = set(_reference_citation_delegations(plan))
+        covered_ids = {
+            coverage.get("citation_operation_id")
+            for coverage in _reference_citation_transaction_coverage(plan).values()
+            if isinstance(coverage, Mapping)
+        }
+        if operation_id in delegated_ids or operation_id in covered_ids:
+            errors.append("%s reuses citation operation %r already owned by delegation/coverage." % (label, operation_id))
         expectation = expectations.get(operation_id)
         if not isinstance(expectation, Mapping):
             errors.append("%s cites operation %r which is not in the transaction expectations." % (label, operation_id))
@@ -2608,11 +2620,22 @@ def _validate_reference_citation_composites(plan: Mapping[str, Any]) -> list[str
         find, replace = row["exact_source_find"], row["exact_source_replace"]
         token, token_new = row["citation_find"], row["citation_replace"]
         relative = row["citation_relative_offset"]
-        if (not isinstance(relative, int) or relative < 0
+        integer_fields = ("prose_target_index", "source_p_idx", "source_offset", "citation_relative_offset")
+        if any(
+            not isinstance(row.get(field), int) or isinstance(row.get(field), bool)
+            for field in integer_fields
+        ):
+            errors.append("%s contains non-integer citation coordinates." % label)
+        if (not isinstance(relative, int) or isinstance(relative, bool) or relative < 0
                 or relative + len(token) > len(find)
-                or find[relative:relative + len(token)] != token
-                or not isinstance(row["source_offset"], int)):
+                or find[relative:relative + len(token)] != token):
             errors.append("%s citation relative offset is not an exact source slice." % label)
+        if (
+            row.get("document") != target.get("document")
+            or row.get("part") != target.get("part", "word/document.xml")
+            or row.get("source_p_idx") != target.get("p_idx")
+        ):
+            errors.append("%s document/paragraph coordinates differ from the owning prose target." % label)
         segments = row["segments"]
         if not isinstance(segments, list) or len(segments) != 2:
             errors.append("%s must declare exactly two citation-free prose segments." % label)
