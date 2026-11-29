@@ -1925,6 +1925,12 @@ class ReferenceTransactionTests(unittest.TestCase):
         self.assertEqual(preflight["physical_patch_count"], 4)
         self.assertEqual(len(preflight["composite_targets"]), 1)
 
+        repeated_preflight = cli.preflight_plan(merged)
+        self.assertTrue(repeated_preflight["passed"], repeated_preflight)
+        self.assertEqual(repeated_preflight["targets_total"], 3)
+        self.assertEqual(repeated_preflight["physical_patch_count"], 4)
+        self.assertEqual(len(repeated_preflight["composite_targets"]), 1)
+
         prose_target = merged["revision_items"][1]["targets"][0]
         composite = prose_target["reference_citation_composite"]
         self.assertEqual(composite["citation_operation_id"], "RT-CU-35")
