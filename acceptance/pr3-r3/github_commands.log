@@ -1,0 +1,47 @@
+R3 acceptance — redacted command/result log (no manuscript text)
+================================================================
+
+Baseline checks
+  git ls-remote --heads origin fix/verify-script-map-alignment-20261129
+    -> 5c9c49d091badf7196726863eaac6e81f3823541
+  GitHub API GET /repos/Tuzhidingdong/co_reviewer/pulls/3
+    -> state=open, draft=true, merged=false, head=5c9c49d..., base=abf5a7f...
+  Get-FileHash PR3_ACCEPTANCE_R2/PR3_ACCEPTANCE_R2_REPORT.md
+    -> E569DE411ADFB309C84B5051F815EE53318E7BF9E822A9A26F96D50D6073A0FD
+  git rev-parse HEAD / git status --porcelain in repo, repo_pr3_acceptance, repo_pr3_acceptance_r2
+    -> abf5a7f / clean; 6448665 / clean; 5c9c49d / clean
+  production repo E:\skills_maker\Co_reviewer
+    -> f8b7132 with two pre-existing modified files (left untouched)
+
+R3 isolation
+  git clone --branch fix/verify-script-map-alignment-20261129 --single-branch <origin> repo_pr3_acceptance_r3
+    -> HEAD=5c9c49d091badf7196726863eaac6e81f3823541, branch=fix/verify-script-map-alignment-20261129, status=clean
+  36-file SHA-256 snapshot written to PR3_ACCEPTANCE_R3/original_hashes_before.json
+    -> tracked=36, all match R2 snapshot
+
+Authorization-chain confirmation (read-only)
+  Round_01/revision_plan.instruction_authorized.json SHA-256 = 2393946658bd34f78957939abaae488f1992557832f9a770aaef8b8fab4fc600
+  Round_01/instruction_based_authorization.json SHA-256  = dd75a51b86e3d2c57298168a578b47001bf7a14126276ccb6d1933df8552caaf
+  authorized_targets = 44; stored output paths = Round_01/output/{CoverLetter,Manuscript,SI}.marked.docx (all exist)
+  machine-readable summary -> PR3_ACCEPTANCE_R3/authorization_chain.json (no full document text)
+
+Output-isolation discovery (read-only, no Apply executed)
+  python scripts/co_reviewer_cli.py apply --help
+    -> options: --plan, --author, --report, --revision-ledger, --instruction-coverage,
+       --instruction-authorization, --instruction-analysis. No output-root / out-dir option.
+  recursive grep for os.environ / os.getenv / getenv( in scripts/**/*.py
+    -> no matches
+  co_reviewer_cli.py:3109-3113 -> output paths taken directly from plan targets
+  document_engine.py:2176 -> "Output already exists; choose a new output path" guard
+  SKILL.md:433 / WORKFLOW.md:141 -> new output paths only via immutable batch
+     (build-revision-ledger / export-revision-plan), which changes plan and authorization.
+
+Decision
+  Apply NOT executed (per PR comment: stop when no official isolated-output mechanism exists).
+  No new DOCX, no Apply report, no new Verify, no Final Gate.
+  Recomputed 36-file SHA-256 after all steps -> changed=0.
+  Verdict: BLOCKED (authorization binding / isolated-output prerequisite).
+
+Test evidence
+  R2 tests reused, not rerun (same HEAD and environment):
+    targeted 7 files = 78/78 PASS; full suite = 778 tests, 3 baseline-existing failures, no new failures.
