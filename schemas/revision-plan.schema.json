@@ -20,96 +20,35 @@
       "description": "Deterministic format compilation trace; present only when Format Requirements were compiled."
     },
     "authorization_mode": {
-      "enum": [
-        "author_approval",
-        "instruction_based"
-      ],
+      "enum": ["author_approval", "instruction_based"],
       "description": "Identifies whether scope authorization is an explicit human decision or an instruction-bound machine authorization."
     },
     "author_approval": {
       "type": "object",
-      "required": [
-        "schema_version",
-        "authorization_type",
-        "status",
-        "approval_events",
-        "approved_item_ids",
-        "scope_sha256",
-        "approval_sha256"
-      ],
+      "required": ["schema_version", "authorization_type", "status", "approval_events", "approved_item_ids", "scope_sha256", "approval_sha256"],
       "properties": {
-        "schema_version": {
-          "const": "1.0"
-        },
-        "authorization_type": {
-          "const": "author_approval"
-        },
-        "status": {
-          "const": "approved"
-        },
+        "schema_version": {"const": "1.0"},
+        "authorization_type": {"const": "author_approval"},
+        "status": {"const": "approved"},
         "approval_events": {
           "type": "array",
           "minItems": 1,
           "items": {
             "type": "object",
-            "required": [
-              "approved_by",
-              "approved_at_utc",
-              "approved_item_ids",
-              "item_fingerprints",
-              "event_sha256"
-            ],
+            "required": ["approved_by", "approved_at_utc", "approved_item_ids", "item_fingerprints", "event_sha256"],
             "properties": {
-              "approved_by": {
-                "type": "string",
-                "minLength": 1
-              },
-              "approved_at_utc": {
-                "type": "string",
-                "format": "date-time"
-              },
-              "approved_item_ids": {
-                "type": "array",
-                "minItems": 1,
-                "uniqueItems": true,
-                "items": {
-                  "type": "string",
-                  "minLength": 1
-                }
-              },
-              "item_fingerprints": {
-                "type": "object",
-                "minProperties": 1,
-                "additionalProperties": {
-                  "type": "string",
-                  "pattern": "^[a-f0-9]{64}$"
-                }
-              },
-              "event_sha256": {
-                "type": "string",
-                "pattern": "^[a-f0-9]{64}$"
-              }
+              "approved_by": {"type": "string", "minLength": 1},
+              "approved_at_utc": {"type": "string", "format": "date-time"},
+              "approved_item_ids": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+              "item_fingerprints": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "string", "pattern": "^[a-f0-9]{64}$"}},
+              "event_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
             },
             "additionalProperties": false
           }
         },
-        "approved_item_ids": {
-          "type": "array",
-          "minItems": 1,
-          "uniqueItems": true,
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "scope_sha256": {
-          "type": "string",
-          "pattern": "^[a-f0-9]{64}$"
-        },
-        "approval_sha256": {
-          "type": "string",
-          "pattern": "^[a-f0-9]{64}$"
-        }
+        "approved_item_ids": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+        "scope_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "approval_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
       },
       "additionalProperties": false
     },
@@ -294,31 +233,14 @@
                       "type": "object",
                       "description": "Immutable original-instruction evidence backing an INSERT authorization record.",
                       "properties": {
-                        "source_file": {
-                          "type": "string"
-                        },
-                        "source_sha256": {
-                          "type": "string",
-                          "pattern": "^[a-f0-9]{64}$"
-                        },
-                        "requirement_id": {
-                          "type": "string"
-                        },
-                        "source_locator": {
-                          "type": "string"
-                        },
-                        "instruction_excerpt": {
-                          "type": "string"
-                        },
-                        "instruction_action": {
-                          "type": "string"
-                        },
-                        "instruction_polarity": {
-                          "type": "string"
-                        },
-                        "instruction_object": {
-                          "type": "string"
-                        }
+                        "source_file": {"type": "string"},
+                        "source_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+                        "requirement_id": {"type": "string"},
+                        "source_locator": {"type": "string"},
+                        "instruction_excerpt": {"type": "string"},
+                        "instruction_action": {"type": "string"},
+                        "instruction_polarity": {"type": "string"},
+                        "instruction_object": {"type": "string"}
                       },
                       "additionalProperties": false
                     },
@@ -418,50 +340,18 @@
                   "type": "object",
                   "description": "Auditable Preflight projection that removes a graph-linked citation token from a prose target so it can be updated as a separate Track Changes operation.",
                   "required": [
-                    "mode",
-                    "citation_operation_id",
-                    "source_find",
-                    "source_replace",
-                    "citation_find",
-                    "citation_replace",
-                    "normalized_find",
-                    "normalized_replace"
+                    "mode", "citation_operation_id", "source_find", "source_replace",
+                    "citation_find", "citation_replace", "normalized_find", "normalized_replace"
                   ],
                   "properties": {
-                    "mode": {
-                      "enum": [
-                        "prefix_before_citation",
-                        "suffix_after_citation"
-                      ]
-                    },
-                    "citation_operation_id": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "source_find": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "source_replace": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "citation_find": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "citation_replace": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "normalized_find": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "normalized_replace": {
-                      "type": "string",
-                      "minLength": 1
-                    }
+                    "mode": {"enum": ["prefix_before_citation", "suffix_after_citation"]},
+                    "citation_operation_id": {"type": "string", "minLength": 1},
+                    "source_find": {"type": "string", "minLength": 1},
+                    "source_replace": {"type": "string", "minLength": 1},
+                    "citation_find": {"type": "string", "minLength": 1},
+                    "citation_replace": {"type": "string", "minLength": 1},
+                    "normalized_find": {"type": "string", "minLength": 1},
+                    "normalized_replace": {"type": "string", "minLength": 1}
                   },
                   "additionalProperties": false
                 },
@@ -481,361 +371,18 @@
                       "prose_target_index"
                     ],
                     "properties": {
-                      "citation_operation_id": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "source_find": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "source_replace": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "citation_find": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "citation_replace": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "prose_revision_item_id": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "prose_target_index": {
-                        "type": "integer",
-                        "minimum": 0
-                      }
+                      "citation_operation_id": { "type": "string", "minLength": 1 },
+                      "source_find": { "type": "string", "minLength": 1 },
+                      "source_replace": { "type": "string", "minLength": 1 },
+                      "citation_find": { "type": "string", "minLength": 1 },
+                      "citation_replace": { "type": "string", "minLength": 1 },
+                      "prose_revision_item_id": { "type": "string", "minLength": 1 },
+                      "prose_target_index": { "type": "integer", "minimum": 0 }
                     },
                     "additionalProperties": false
                   }
                 },
-                "replacement_format_map": {
-                  "type": "array",
-                  "minItems": 1,
-                  "description": "Complete character-range map for carrying formatting from exact source Run offsets into the replacement text.",
-                  "items": {
-                    "type": "object",
-                    "required": [
-                      "replacement_start",
-                      "replacement_end",
-                      "source_offset"
-                    ],
-                    "properties": {
-                      "replacement_start": {
-                        "type": "integer",
-                        "minimum": 0
-                      },
-                      "replacement_end": {
-                        "type": "integer",
-                        "minimum": 1
-                      },
-                      "source_offset": {
-                        "type": "integer",
-                        "minimum": 0
-                      }
-                    },
-                    "additionalProperties": false
-                  }
-                },
-                "format_authorization": {
-                  "type": "object",
-                  "required": [
-                    "intent"
-                  ],
-                  "properties": {
-                    "intent": {
-                      "type": "string",
-                      "minLength": 1
-                    }
-                  },
-                  "additionalProperties": false
-                },
-                "target_id": {
-                  "type": "string",
-                  "minLength": 1,
-                  "description": "Stable unique original-target identity preserved across formal revisions and patches."
-                },
-                "supersedes_target_ids": {
-                  "type": "array",
-                  "minItems": 1,
-                  "uniqueItems": true,
-                  "items": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "description": "Original target identities formally repaired by this patch target."
-                },
-                "repair_class": {
-                  "enum": [
-                    "author_change",
-                    "engine_defect",
-                    "qa_remediation"
-                  ],
-                  "description": "Reason class used to prevent QA remediation from being renamed as another repair path."
-                },
-                "applies_to_target_index": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "description": "Explicit index of the replacement target whose inserted text this format-only operation modifies."
-                },
-                "format_operations": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "required": [
-                      "find",
-                      "properties"
-                    ],
-                    "properties": {
-                      "find": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "operation_id": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "format_requirement_id": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "format_requirement_version_id": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "properties": {
-                        "type": "object",
-                        "minProperties": 1,
-                        "properties": {
-                          "b": {
-                            "type": "boolean"
-                          },
-                          "bCs": {
-                            "type": "boolean"
-                          },
-                          "i": {
-                            "type": "boolean"
-                          },
-                          "iCs": {
-                            "type": "boolean"
-                          },
-                          "caps": {
-                            "type": "boolean"
-                          },
-                          "smallCaps": {
-                            "type": "boolean"
-                          },
-                          "strike": {
-                            "type": "boolean"
-                          },
-                          "dstrike": {
-                            "type": "boolean"
-                          },
-                          "outline": {
-                            "type": "boolean"
-                          },
-                          "shadow": {
-                            "type": "boolean"
-                          },
-                          "emboss": {
-                            "type": "boolean"
-                          },
-                          "imprint": {
-                            "type": "boolean"
-                          },
-                          "sz": {
-                            "type": "integer",
-                            "minimum": 1
-                          },
-                          "szCs": {
-                            "type": "integer",
-                            "minimum": 1
-                          },
-                          "position": {
-                            "type": "integer",
-                            "minimum": 1
-                          },
-                          "spacing": {
-                            "type": "integer",
-                            "minimum": 1
-                          },
-                          "color": {
-                            "type": "string",
-                            "pattern": "^(?:[0-9A-Fa-f]{6}|auto)$"
-                          },
-                          "vertAlign": {
-                            "enum": [
-                              "baseline",
-                              "superscript",
-                              "subscript"
-                            ]
-                          },
-                          "u": {
-                            "enum": [
-                              "single",
-                              "double",
-                              "dotted",
-                              "dash",
-                              "wave",
-                              "none"
-                            ]
-                          },
-                          "highlight": {
-                            "type": "string"
-                          },
-                          "rFonts": {
-                            "type": "object",
-                            "minProperties": 1,
-                            "properties": {
-                              "ascii": {
-                                "type": "string",
-                                "minLength": 1
-                              },
-                              "hAnsi": {
-                                "type": "string",
-                                "minLength": 1
-                              },
-                              "eastAsia": {
-                                "type": "string",
-                                "minLength": 1
-                              },
-                              "cs": {
-                                "type": "string",
-                                "minLength": 1
-                              }
-                            },
-                            "additionalProperties": false
-                          }
-                        },
-                        "additionalProperties": false
-                      }
-                    },
-                    "additionalProperties": false
-                  }
-                },
-                "source_comment_ids": {
-                  "type": "array",
-                  "minItems": 0,
-                  "items": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "uniqueItems": true,
-                  "description": "Exact reviewer comment IDs when the operation responds to reviewer feedback; empty only when a hash-bound author_decision_ref is supplied."
-                },
-                "instruction_requirement_ids": {
-                  "type": "array",
-                  "minItems": 1,
-                  "uniqueItems": true,
-                  "items": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "description": "Exact source-instruction Coverage requirement IDs authorizing this target; these are not reviewer comment IDs."
-                },
-                "format_requirement_ids": {
-                  "type": "array",
-                  "minItems": 0,
-                  "uniqueItems": true,
-                  "items": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "description": "Format Requirement ids compiled into this target; references only."
-                },
-                "authorization_mode": {
-                  "enum": [
-                    "author_approval",
-                    "instruction_based"
-                  ]
-                },
-                "requires_author_approval": {
-                  "type": "boolean"
-                },
-                "author_decision_ref": {
-                  "$ref": "revision-ledger.schema.json#/$defs/authorDecisionRef"
-                },
-                "action": {
-                  "enum": [
-                    "replace",
-                    "insert_paragraph"
-                  ],
-                  "default": "replace"
-                },
-                "anchor_text": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "position": {
-                  "enum": [
-                    "before",
-                    "after"
-                  ]
-                },
-                "inserted_text": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "format_operation_contract": {
-                  "type": "array",
-                  "description": "Original author-required format operations preserved from the pre-compilation intent. Verify uses this contract, not the Apply format map, as its expectation source.",
-                  "items": {
-                    "type": "object",
-                    "required": [
-                      "start",
-                      "end",
-                      "properties"
-                    ],
-                    "properties": {
-                      "start": {
-                        "type": "integer",
-                        "minimum": 0
-                      },
-                      "end": {
-                        "type": "integer",
-                        "minimum": 1
-                      },
-                      "properties": {
-                        "type": "object",
-                        "minProperties": 1
-                      }
-                    },
-                    "additionalProperties": false
-                  }
-                },
-                "inserted_format_map": {
-                  "type": "array",
-                  "minItems": 1,
-                  "description": "Complete contiguous map from inserted-text character ranges to exact ordinary source Run offsets within anchor_text. Each range inherits direct formatting from the single ordinary Run containing source_offset.",
-                  "items": {
-                    "type": "object",
-                    "required": [
-                      "inserted_start",
-                      "inserted_end",
-                      "source_offset"
-                    ],
-                    "properties": {
-                      "inserted_start": {
-                        "type": "integer",
-                        "minimum": 0
-                      },
-                      "inserted_end": {
-                        "type": "integer",
-                        "minimum": 1
-                      },
-                      "source_offset": {
-                        "type": "integer",
-                        "minimum": 0
-                      }
-                    },
-                    "additionalProperties": false
-                  }
-                },
-                "reference_citation_composite": {
+                "reference_citation_composite":                 {
                   "type": "object",
                   "additionalProperties": false,
                   "required": [
@@ -971,7 +518,278 @@
                       }
                     }
                   }
-                }
+                },
+                "replacement_format_map": {
+                  "type": "array",
+                  "minItems": 1,
+                  "description": "Complete character-range map for carrying formatting from exact source Run offsets into the replacement text.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "replacement_start",
+                      "replacement_end",
+                      "source_offset"
+                    ],
+                    "properties": {
+                      "replacement_start": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "replacement_end": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "source_offset": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "format_authorization": {
+                  "type": "object",
+                  "required": [
+                    "intent"
+                  ],
+                  "properties": {
+                    "intent": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "target_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Stable unique original-target identity preserved across formal revisions and patches."
+                },
+                "supersedes_target_ids": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {"type": "string", "minLength": 1},
+                  "description": "Original target identities formally repaired by this patch target."
+                },
+                "repair_class": {
+                  "enum": ["author_change", "engine_defect", "qa_remediation"],
+                  "description": "Reason class used to prevent QA remediation from being renamed as another repair path."
+                },
+                "applies_to_target_index": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Explicit index of the replacement target whose inserted text this format-only operation modifies."
+                },
+                "format_operations": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "find",
+                      "properties"
+                    ],
+                    "properties": {
+                      "find": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "operation_id": {"type": "string", "minLength": 1},
+                      "format_requirement_id": {"type": "string", "minLength": 1},
+                      "format_requirement_version_id": {"type": "string", "minLength": 1},
+                      "properties": {
+                        "type": "object",
+                        "minProperties": 1,
+                        "properties": {
+                          "b": {
+                            "type": "boolean"
+                          },
+                          "bCs": {
+                            "type": "boolean"
+                          },
+                          "i": {
+                            "type": "boolean"
+                          },
+                          "iCs": {
+                            "type": "boolean"
+                          },
+                          "caps": {
+                            "type": "boolean"
+                          },
+                          "smallCaps": {
+                            "type": "boolean"
+                          },
+                          "strike": {
+                            "type": "boolean"
+                          },
+                          "dstrike": {
+                            "type": "boolean"
+                          },
+                          "outline": {
+                            "type": "boolean"
+                          },
+                          "shadow": {
+                            "type": "boolean"
+                          },
+                          "emboss": {
+                            "type": "boolean"
+                          },
+                          "imprint": {
+                            "type": "boolean"
+                          },
+                          "sz": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "szCs": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "position": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "spacing": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "color": {
+                            "type": "string",
+                            "pattern": "^(?:[0-9A-Fa-f]{6}|auto)$"
+                          },
+                          "vertAlign": {
+                            "enum": [
+                              "baseline",
+                              "superscript",
+                              "subscript"
+                            ]
+                          },
+                          "u": {
+                            "enum": [
+                              "single",
+                              "double",
+                              "dotted",
+                              "dash",
+                              "wave",
+                              "none"
+                            ]
+                          },
+                          "highlight": {
+                            "type": "string"
+                          },
+                          "rFonts": {
+                            "type": "object",
+                            "minProperties": 1,
+                            "properties": {
+                              "ascii": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "hAnsi": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "eastAsia": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "cs": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "source_comment_ids": {
+                  "type": "array",
+                  "minItems": 0,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "uniqueItems": true,
+                  "description": "Exact reviewer comment IDs when the operation responds to reviewer feedback; empty only when a hash-bound author_decision_ref is supplied."
+                },
+                "instruction_requirement_ids": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {"type": "string", "minLength": 1},
+                  "description": "Exact source-instruction Coverage requirement IDs authorizing this target; these are not reviewer comment IDs."
+                },
+                "format_requirement_ids": {
+                  "type": "array",
+                  "minItems": 0,
+                  "uniqueItems": true,
+                  "items": {"type": "string", "minLength": 1},
+                  "description": "Format Requirement ids compiled into this target; references only."
+                },
+                "authorization_mode": {
+                  "enum": ["author_approval", "instruction_based"]
+                },
+                "requires_author_approval": {
+                  "type": "boolean"
+                },
+                "author_decision_ref": {
+                  "$ref": "revision-ledger.schema.json#/$defs/authorDecisionRef"
+                },
+                "action": {
+                  "enum": [
+                    "replace",
+                    "insert_paragraph"
+                  ],
+                  "default": "replace"
+                },
+                "anchor_text": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "position": {
+                  "enum": [
+                    "before",
+                    "after"
+                  ]
+                },
+                "inserted_text": {
+                  "type": "string",
+                  "minLength": 1
+                },
+        "format_operation_contract": {
+          "type": "array",
+          "description": "Original author-required format operations preserved from the pre-compilation intent. Verify uses this contract, not the Apply format map, as its expectation source.",
+          "items": {
+            "type": "object",
+            "required": ["start", "end", "properties"],
+            "properties": {
+              "start": {"type": "integer", "minimum": 0},
+              "end": {"type": "integer", "minimum": 1},
+              "properties": {"type": "object", "minProperties": 1}
+            },
+            "additionalProperties": false
+          }
+        },
+        "inserted_format_map": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Complete contiguous map from inserted-text character ranges to exact ordinary source Run offsets within anchor_text. Each range inherits direct formatting from the single ordinary Run containing source_offset.",
+          "items": {
+            "type": "object",
+            "required": ["inserted_start", "inserted_end", "source_offset"],
+            "properties": {
+              "inserted_start": {"type": "integer", "minimum": 0},
+              "inserted_end": {"type": "integer", "minimum": 1},
+              "source_offset": {"type": "integer", "minimum": 0}
+            },
+            "additionalProperties": false
+          }
+        }
               },
               "additionalProperties": false,
               "anyOf": [
@@ -997,9 +815,7 @@
                   }
                 },
                 {
-                  "required": [
-                    "instruction_requirement_ids"
-                  ],
+                  "required": ["instruction_requirement_ids"],
                   "properties": {
                     "instruction_requirement_ids": {
                       "type": "array",
@@ -1095,18 +911,12 @@
                 },
                 {
                   "if": {
-                    "required": [
-                      "inserted_format_map"
-                    ]
+                    "required": ["inserted_format_map"]
                   },
                   "then": {
-                    "required": [
-                      "action"
-                    ],
+                    "required": ["action"],
                     "properties": {
-                      "action": {
-                        "const": "insert_paragraph"
-                      }
+                      "action": {"const": "insert_paragraph"}
                     }
                   }
                 }
@@ -1119,10 +929,7 @@
             "description": "Binds all graph-linked bibliography/citation expectations into the ordinary revision-item approval fingerprint."
           },
           "authorization_mode": {
-            "enum": [
-              "author_approval",
-              "instruction_based"
-            ]
+            "enum": ["author_approval", "instruction_based"]
           },
           "requires_author_approval": {
             "type": "boolean"
@@ -1255,18 +1062,12 @@
         "source_comment_ids": {
           "type": "array",
           "uniqueItems": true,
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
+          "items": {"type": "string", "minLength": 1}
         },
         "source_instruction_requirement_ids": {
           "type": "array",
           "uniqueItems": true,
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
+          "items": {"type": "string", "minLength": 1}
         },
         "documents": {
           "type": "object",
