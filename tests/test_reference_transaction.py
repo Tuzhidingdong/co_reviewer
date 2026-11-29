@@ -1787,5 +1787,235 @@ class ReferenceTransactionTests(unittest.TestCase):
                             for error in cli.validate_plan(tampered, require_approval=False)))
 
 
+    def _build_composite_case(self):
+        """Synthetic DOCX: prose text on both sides of a graph-linked [35]."""
+        from co_reviewer.v232_contract import (
+            build_package_reference_graph,
+            extract_docx_reference_segments,
+        )
+
+        manuscript = self.root / "composite_manuscript.docx"
+        output = self.root / "composite_manuscript_marked.docx"
+        document = Document()
+        paragraph = document.add_paragraph()
+        paragraph.add_run("The old claim [35] ")
+        paragraph.add_run("needs").italic = True
+        paragraph.add_run(" review.")
+        document.add_paragraph("References")
+        document.add_paragraph("[35] Synthetic old reference C.")
+        document.save(manuscript)
+
+        graph = build_package_reference_graph({
+            "Manuscript": extract_docx_reference_segments(manuscript),
+        })
+        graph["source_files"] = {
+            "Manuscript": {
+                "path": str(manuscript.resolve()),
+                "sha256": hashlib.sha256(manuscript.read_bytes()).hexdigest(),
+            }
+        }
+        definition = next(row for row in graph["definitions"]
+                          if row.get("document") == "Manuscript"
+                          and str(row.get("number")) == "35")
+        mention = next(row for row in graph["mentions"]
+                       if row.get("document") == "Manuscript"
+                       and row.get("kind") == "citation"
+                       and str(row.get("number")) == "35")
+        spec = {
+            "transaction_id": "REF-TXN-COMPOSITE-001",
+            "reviewer": "Author",
+            "comment": "Renumber the linked citation while prose changes surround it.",
+            "proposed_response": "The citation and both prose fragments were written exactly once.",
+            "source_comment_ids": ["C-COMP-001"],
+            "evidence_ids": ["E-COMP-001"],
+            "documents": {
+                "Manuscript": {"input_file": str(manuscript), "output_file": str(output)}
+            },
+            "additions": [],
+            "entry_updates": [{
+                "operation_id": "RT-ENTRY-35",
+                "target_identity_mode": "legacy_p_idx_explicit",
+                "definition_id": definition["id"],
+                "document": "Manuscript",
+                "p_idx": definition["paragraph_index"],
+                "find": "[35] Synthetic old reference C.",
+                "replace": "[37] Synthetic old reference C.",
+                "new_number": "37",
+                "authorized_change": {
+                    "intent": "Renumber the exact bibliography entry.",
+                    "explicitly_authorized_tokens": [
+                        {"kind": "citation", "text": "[35]", "replacement": "[37]"}
+                    ],
+                },
+            }],
+            "citation_updates": [{
+                "operation_id": "RT-CU-35",
+                "target_identity_mode": "legacy_p_idx_explicit",
+                "mention_id": mention["id"],
+                "document": "Manuscript",
+                "p_idx": mention["paragraph_index"],
+                "find": "35",
+                "replace": "37",
+                "new_number": "37",
+                "authorized_change": {
+                    "intent": "Renumber the graph-linked citation.",
+                    "explicitly_authorized_tokens": [
+                        {"kind": "number", "text": "35", "replacement": "37"}
+                    ],
+                },
+            }],
+        }
+        return {"manuscript": manuscript, "output": output, "graph": graph, "spec": spec}
+
+    def _composite_merged_plan(self, case, find=None, replace=None, format_map=None):
+        import copy
+        import co_reviewer_cli as cli
+
+        find = find or "The old claim [35] needs review."
+        replace = replace or "The new claim [37] requires careful review."
+        format_map = format_map if format_map is not None else [
+            {"replacement_start": 0, "replacement_end": 15, "source_offset": 0},
+            {"replacement_start": 15, "replacement_end": 17, "source_offset": 15},
+            {"replacement_start": 17, "replacement_end": 19, "source_offset": 17},
+            {"replacement_start": 19, "replacement_end": 27, "source_offset": 19},
+            {"replacement_start": 27, "replacement_end": len(replace), "source_offset": 24},
+        ]
+        transaction_plan = compile_reference_transaction(case["spec"], case["graph"])
+        ordinary = compile_revision_plan({
+            "documents": {
+                "Manuscript": {
+                    "input_file": str(case["manuscript"]), "output_file": str(case["output"])
+                }
+            },
+            "intents": [{
+                "id": "PROSE-COMPOSITE-001", "doc_role": "Manuscript", "reviewer": "Author",
+                "find": find, "replace": replace,
+                "intent": "Rewrite the prose around the graph-linked citation renumbering.",
+            }],
+        })
+        target = ordinary["revision_items"][0]["targets"][0]
+        target["authorized_change"] = {
+            "intent": "Revise the prose and apply the approved citation renumbering."
+        }
+        target["replacement_format_map"] = copy.deepcopy(format_map)
+        merged = copy.deepcopy(transaction_plan)
+        merged["revision_items"].extend(copy.deepcopy(ordinary["revision_items"]))
+        return merged
+
+    def test_composite_target_full_lifecycle_and_single_citation_writer(self):
+        import io
+        import json
+        import zipfile
+        from types import SimpleNamespace
+        import co_reviewer_cli as cli
+        from co_reviewer.document_engine import NS, parse_xml, visible_text
+        from co_reviewer.v232_contract import (
+            build_package_reference_graph, extract_docx_reference_segments,
+        )
+        from co_reviewer.working_view import accepted_view_docx_bytes
+
+        case = self._build_composite_case()
+        merged = self._composite_merged_plan(case)
+        self.assertEqual(cli.validate_plan(merged, require_approval=False), [])
+
+        preflight = cli.preflight_plan(merged)
+        self.assertTrue(preflight["passed"], preflight)
+        self.assertEqual(preflight["targets_total"], 3)
+        self.assertEqual(preflight["targets_preflighted"], 3)
+        self.assertEqual(preflight["physical_patch_count"], 4)
+        self.assertEqual(len(preflight["composite_targets"]), 1)
+
+        prose_target = merged["revision_items"][1]["targets"][0]
+        composite = prose_target["reference_citation_composite"]
+        self.assertEqual(composite["citation_operation_id"], "RT-CU-35")
+        self.assertEqual([s["role"] for s in composite["segments"]],
+                         ["before_citation", "after_citation"])
+        self.assertNotIn("35", composite["segments"][1]["replace"])
+        self.assertNotIn("37", composite["segments"][0]["replace"])
+
+        plan_path = self.root / "composite_plan.json"
+        plan_path.write_text(json.dumps(merged, ensure_ascii=False, indent=2), encoding="utf-8")
+        self.assertEqual(cli.cmd_approve_plan(SimpleNamespace(
+            plan=str(plan_path), ids=[item["id"] for item in merged["revision_items"]],
+            revision_ledger=None, actor="Unit Test Author",
+        )), 0)
+        approved = json.loads(plan_path.read_text(encoding="utf-8"))
+        apply_reports = cli.apply_plan(approved, "Unit Test Author")
+        applied = [row.get("operation_id") for report in apply_reports for row in report.get("results", [])]
+        self.assertEqual(len(applied), 4)
+        self.assertEqual(applied.count("RT-CU-35"), 1)
+        self.assertEqual(applied.count("RT-ENTRY-35"), 1)
+        self.assertEqual(len([op for op in applied if op and ":composite:" in op]), 2)
+
+        for item in approved["revision_items"]:
+            item["status"] = "applied"
+        verification = cli.verify_apply_report(approved, apply_reports)
+        self.assertTrue(verification["passed"], verification)
+        self.assertEqual(verification["targets_total"], 3)
+        self.assertEqual(verification["physical_patch_count"], 4)
+        self.assertEqual(verification["targets_failed"], 0)
+        self.assertEqual(len(verification["composite_targets"]), 1)
+        self.assertEqual(len(verification["results"]), 4)
+
+        payload = accepted_view_docx_bytes(case["output"].read_bytes())
+        with zipfile.ZipFile(io.BytesIO(payload), "r") as archive:
+            root = parse_xml(archive.read("word/document.xml"))
+        paragraphs = root.findall(".//w:body//w:p", NS)
+        self.assertEqual(visible_text(paragraphs[0]), "The new claim [37] requires careful review.")
+
+        output_graph = build_package_reference_graph({
+            "Manuscript": extract_docx_reference_segments(case["output"]),
+        })
+        mentions = [row for row in output_graph["mentions"]
+                    if row.get("document") == "Manuscript" and row.get("kind") == "citation"]
+        self.assertEqual([str(row["number"]) for row in mentions], ["37"])
+        self.assertEqual(mentions[0]["offset"], 15)
+        self.assertTrue(mentions[0]["target_definition_ids"])
+
+    def test_composite_fail_closed_on_malformed_ownership_and_projection(self):
+        import copy
+        import co_reviewer_cli as cli
+
+        case = self._build_composite_case()
+        merged = self._composite_merged_plan(case)
+        self.assertEqual(cli.validate_plan(merged, require_approval=False), [])
+        # Composite ownership metadata is generated by Preflight from the exact
+        # graph/DOCX evidence; tamper that normalized result, not the raw plan.
+        normalized = copy.deepcopy(merged)
+        self.assertTrue(cli.preflight_plan(normalized)["passed"])
+        merged = normalized
+
+        bad_map = self._composite_merged_plan(case, format_map=[
+            {"replacement_start": 0, "replacement_end": 20, "source_offset": 0},
+            {"replacement_start": 20, "replacement_end": len("The new claim [37] requires careful review."), "source_offset": 24},
+        ])
+        with self.assertRaisesRegex(ValueError, "REFERENCE_CITATION_COMPOSITE_FORMAT_MAP_UNPROJECTABLE"):
+            cli.preflight_plan(bad_map)
+
+        tampered = copy.deepcopy(merged)
+        composite = tampered["revision_items"][1]["targets"][0]["reference_citation_composite"]
+        composite["source_offset"] += 1
+        self.assertTrue(any("source_offset" in error
+                            for error in cli.validate_plan(tampered, require_approval=False)))
+
+        tampered = copy.deepcopy(merged)
+        composite = tampered["revision_items"][1]["targets"][0]["reference_citation_composite"]
+        composite["segments"][1]["find"] = " needs " + composite["segments"][1]["find"]
+        self.assertTrue(any("segments do not reconstruct" in error
+                            for error in cli.validate_plan(tampered, require_approval=False)))
+
+        tampered = copy.deepcopy(merged)
+        tampered["revision_items"][1]["targets"][0].pop("authorized_change")
+        tampered["revision_items"][1]["status"] = "approved"
+        self.assertTrue(cli.validate_plan(tampered, require_approval=False, require_authorized_change=True))
+
+        tampered = copy.deepcopy(merged)
+        second_item = copy.deepcopy(tampered["revision_items"][1])
+        second_item["id"] = "PROSE-COMPOSITE-002"
+        tampered["revision_items"].append(second_item)
+        self.assertTrue(any("reuses citation operation" in error
+                            for error in cli.validate_plan(tampered, require_approval=False)))
+
+
 if __name__ == "__main__":
     unittest.main()
