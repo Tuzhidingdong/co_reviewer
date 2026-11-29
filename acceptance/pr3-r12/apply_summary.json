@@ -1,0 +1,68 @@
+{
+  "schema_version": "1.0",
+  "code_head": "93fbf1ecdb6591a7b10e771efa2b7fe85a6c6fd2",
+  "authorized_plan_sha256": "7f7ccf72dd0a5f165a2d9e03ec1050af0e270e49b84cf8ba5f11182af516ac0f",
+  "receipt_sha256": "219fba9bd7eed96222c1bc15f9787e50b80762eb9e26b870d72d2e25681f2223",
+  "apply_report_file": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\reports\\apply_report.json",
+  "apply_report_sha256": "d9985c15e4d76f03ac282d69e7ec6162722c307ae3dceaf7f8a34871ecd60e70",
+  "apply_exit_code": 0,
+  "documents": [
+    {
+      "name": "CoverLetter.R11.marked.docx",
+      "path": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\CoverLetter.R11.marked.docx",
+      "sha256": "ee95526d36da4b04bcf23c7aff49bf8d7900fd025a0a40982e71652b1cacf2c2",
+      "bytes": 27143,
+      "results": 7,
+      "statuses": [
+        "applied"
+      ]
+    },
+    {
+      "name": "Manuscript.R11.marked.docx",
+      "path": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "sha256": "da2ff8c150d34e1318367e4d7a3e2d54d34be45cf85ec49dc6cb4f09eeda9cf5",
+      "bytes": 4482296,
+      "results": 32,
+      "statuses": [
+        "applied"
+      ]
+    },
+    {
+      "name": "SI.R11.marked.docx",
+      "path": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\SI.R11.marked.docx",
+      "sha256": "342519040380e89caa725da5034ffd0948a6932850f4e06fc59a1ec1f76f8c11",
+      "bytes": 5002603,
+      "results": 5,
+      "statuses": [
+        "applied"
+      ]
+    }
+  ],
+  "targets_total": 44,
+  "targets_applied": 44,
+  "targets_failed": 0,
+  "h2o_evidence": {
+    "insert_revision_id": 50,
+    "offset_27_28": "subscript",
+    "surrounding": "baseline",
+    "offset_59_61": "superscript",
+    "offset_134_136": "superscript"
+  },
+  "o2_20_evidence": {
+    "CL04": {
+      "29": "subscript",
+      "70": "baseline",
+      "77": "superscript"
+    },
+    "MT08": {
+      "63": "subscript",
+      "74": "subscript",
+      "75": "baseline",
+      "103": "superscript"
+    }
+  },
+  "round01_files": 77,
+  "round01_changed": 0,
+  "r11_control_files_changed": 0,
+  "clean_verify_finalgate_executed": false
+}

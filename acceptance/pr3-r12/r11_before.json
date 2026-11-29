@@ -1,0 +1,102 @@
+{
+  "PR3_EXECUTION_READY_R11/candidate/assessment.draft.json": {
+    "bytes": 5203,
+    "sha256": "bb89c9782ce78a5fd7b4e98c68acaa1dc9e8284f0bb76cc1298893c0d5a279a9"
+  },
+  "PR3_EXECUTION_READY_R11/candidate/instruction_based_authorization.json": {
+    "bytes": 24715,
+    "sha256": "219fba9bd7eed96222c1bc15f9787e50b80762eb9e26b870d72d2e25681f2223"
+  },
+  "PR3_EXECUTION_READY_R11/candidate/intents.json": {
+    "bytes": 35736,
+    "sha256": "b20725fdae9080d6f00515ab7f954fb54f2099fc5a70ea417aa1a7e8ca5b0d9b"
+  },
+  "PR3_EXECUTION_READY_R11/candidate/reference_r10_plan.json": {
+    "bytes": 150259,
+    "sha256": "8b260c4838ae568dc29ac47e10cc97d43d789a1f515174268e198b5dcad5e9ce"
+  },
+  "PR3_EXECUTION_READY_R11/candidate/revision_plan.authorized.json": {
+    "bytes": 148675,
+    "sha256": "7f7ccf72dd0a5f165a2d9e03ec1050af0e270e49b84cf8ba5f11182af516ac0f"
+  },
+  "PR3_EXECUTION_READY_R11/candidate/revision_plan.r11.json": {
+    "bytes": 144886,
+    "sha256": "9aced31fb19e3c82e76626c7c87a8497f5608951ebc0ecdd1fe948da7724cb68"
+  },
+  "PR3_EXECUTION_READY_R11/logs/authorize.log": {
+    "bytes": 1348,
+    "sha256": "98d45ac97e90cd571055d7a76462260db8a676b27c46845c0d6155d67f83e259"
+  },
+  "PR3_EXECUTION_READY_R11/logs/compile.log": {
+    "bytes": 276,
+    "sha256": "c93c5ff59c4d8b59126ed574e5ce32c4356a5b6c3a70cd203107a71e424ea67c"
+  },
+  "PR3_EXECUTION_READY_R11/logs/map_generation.log": {
+    "bytes": 1088,
+    "sha256": "73e0062d532d2c7293184da4a4817f29db0afd65a82bd7602eb8be5da3ce1f6a"
+  },
+  "PR3_EXECUTION_READY_R11/logs/preflight.log": {
+    "bytes": 576,
+    "sha256": "b759590878857cad8f0c6518aca2e8204ed7485590d00ee664da3d762e2c8e96"
+  },
+  "PR3_EXECUTION_READY_R11/logs/semantic_validation.log": {
+    "bytes": 664,
+    "sha256": "bca668afb0fa197bb3a257d5cf79f0870c8cf62b5945567c798bb085747c74d4"
+  },
+  "PR3_EXECUTION_READY_R11/logs/validate_authorized.log": {
+    "bytes": 90,
+    "sha256": "c172292f256281a564d66e93484c892bc019a0b52c40926944407ece05b1ace1"
+  },
+  "PR3_EXECUTION_READY_R11/logs/validate_plan.log": {
+    "bytes": 138,
+    "sha256": "fad463a7a02f0f40548ff4d7fe396c85acf039ebc2cbeee74c5a4de814205f24"
+  },
+  "PR3_EXECUTION_READY_R11/pr3_comment_body.md": {
+    "bytes": 2705,
+    "sha256": "34284abb2e0a361f3bad97a24eda566aa05a5ff730a8fc3bdd0a19c14fce2d68"
+  },
+  "PR3_EXECUTION_READY_R11/PR3_EXECUTION_READY_R11_REPORT.md": {
+    "bytes": 6330,
+    "sha256": "5c0284fb4bc546a5f4475928c2ae2a1b0695d5b887facac2eef6c8df4172b6c1"
+  },
+  "PR3_EXECUTION_READY_R11/redacted_commands.log": {
+    "bytes": 2575,
+    "sha256": "40e1d9339865b6bbd10490dae1bf5df78811fc9227eebde27417a7333a25bb2b"
+  },
+  "PR3_EXECUTION_READY_R11/reports/execution_package_summary.json": {
+    "bytes": 2629,
+    "sha256": "3182bfd4e1894685549da2a2b164910a1afd109f6cc497c239ae6a43a2b60aea"
+  },
+  "PR3_EXECUTION_READY_R11/reports/map_generation.json": {
+    "bytes": 4459,
+    "sha256": "f238f40b3fec13910263e71a19035d08f498bedd0206586a23753b4d1ef4bdaf"
+  },
+  "PR3_EXECUTION_READY_R11/reports/path_audit.json": {
+    "bytes": 19265,
+    "sha256": "0f3eb12844993885d8ba6b0bc32fb4c6897236948ee0f28585420dcf1ae61c52"
+  },
+  "PR3_EXECUTION_READY_R11/reports/plan_validation.json": {
+    "bytes": 30492,
+    "sha256": "0908c16729065ee1a92ba7b64b1561a4984c68f4a479babb2179d0056e8d15cb"
+  },
+  "PR3_EXECUTION_READY_R11/reports/preflight_report.json": {
+    "bytes": 1623342,
+    "sha256": "4ff677f6275d182bb77f4996e103bdaafdb5f7c9d13d0b7a2c2e52d5ac6de65a"
+  },
+  "PR3_EXECUTION_READY_R11/reports/round01_after.json": {
+    "bytes": 22145,
+    "sha256": "c4e436655cee7b43f290860a9103f1ec93ce8c550d3b0f93bf8378edf08ed5b9"
+  },
+  "PR3_EXECUTION_READY_R11/reports/round01_before.json": {
+    "bytes": 12548,
+    "sha256": "3efb9f160be70acb14ce3b63b369b7ffdaac8cd3d7de848a74bbc258c7da8df8"
+  },
+  "PR3_EXECUTION_READY_R11/temp/generate_candidate_maps.py": {
+    "bytes": 3023,
+    "sha256": "d842ab1d605d0d27e505f19f354dc0afc660b0190f69edd50bf4594f9c9c543c"
+  },
+  "PR3_EXECUTION_READY_R11/temp/validate_candidate.py": {
+    "bytes": 7810,
+    "sha256": "30f8e47c716c94a9518226529fbef754aad0ab802af4a65d90ad16fed2a07632"
+  }
+}

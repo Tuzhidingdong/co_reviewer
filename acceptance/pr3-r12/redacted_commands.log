@@ -1,0 +1,36 @@
+R12 Apply-only — redacted command/result log (no credentials, no manuscript text)
+=================================================================================
+
+Pre-checks (all PASS)
+  PR #3 open/Draft/unmerged; HEAD 93fbf1ecdb6591a7b10e771efa2b7fe85a6c6fd2, clean
+  Plan SHA 7f7ccf72..., receipt file SHA 219fba9b..., internal auth sha 3d7f63b2...
+  receipt status authorized; verifier errors = []
+  validate-plan: [VALID] 30 items / 44 targets
+  preflight on read-only plan copy: 44/44 safe; authorized plan SHA unchanged
+  real Round_01 input paths + R11/output paths confirmed; output dir empty
+  Round_01 77-file before snapshot matches R11 baseline; R11 control files snapshotted
+
+Apply (single execution)
+  python scripts/co_reviewer_cli.py apply --plan <R11 authorized plan> \
+    --author "Co_Reviewer Blind Test Agent" --report <R11>/reports/apply_report.json \
+    --instruction-coverage <Round_01>/instruction_coverage.json \
+    --instruction-authorization <R11 receipt> \
+    --instruction-analysis <Round_01>/instruction_analysis.json
+  exit 0
+  CoverLetter.R11.marked.docx 7/7 applied, bytes 27143, sha ee95526d...
+  Manuscript.R11.marked.docx 32/32 applied, bytes 4482296, sha da2ff8c1...
+  SI.R11.marked.docx 5/5 applied, bytes 5002603, sha 34251904...
+  apply report sha d9985c15...; results 44; applied 44; failed 0
+
+Read-only format checks
+  Manuscript ins id 50: H2O '2' at [27,28) vertAlign=subscript; surrounding runs baseline; cm-1 -1 superscript
+  CoverLetter ins id 13: O2 2 subscript; 20's 2 baseline; -1 superscript; Å2 2 superscript
+  Manuscript ins id 26: O2 2 subscript; 20's 2 baseline; -1 superscript
+  all three ZIP tests passed; no DOCX repair performed
+
+SHA audit
+  Round_01 after: 77 files, changed=0
+  R11 pre-existing 25 files: changed=0; added 12 (3 marked + report + logs + snapshots)
+  no Clean/Verify/Final Gate executed; no DOCX modified after Apply
+
+Verdict: PASS (Apply completed); real-document Verify/Clean remain pending.
