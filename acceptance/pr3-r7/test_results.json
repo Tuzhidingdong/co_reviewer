@@ -1,0 +1,105 @@
+{
+  "head": "f8d7e8c8ea2d94a1eeb3746631358e2646fa6b03",
+  "parent": "81a8a1a2d8b94fa4ead52463b450e6efef87122d",
+  "targeted": [
+    {
+      "file": "test_mt11_path_b.py",
+      "exit_code": 1,
+      "tests": 3,
+      "result": "FAILED (failures=1)",
+      "log_sha256": null
+    },
+    {
+      "file": "test_script_format_integrity.py",
+      "exit_code": 0,
+      "tests": 17,
+      "result": "OK",
+      "log_sha256": null
+    },
+    {
+      "file": "test_character_format_integrity.py",
+      "exit_code": 0,
+      "tests": 13,
+      "result": "OK",
+      "log_sha256": null
+    },
+    {
+      "file": "test_format_mapping_two_defects.py",
+      "exit_code": 0,
+      "tests": 16,
+      "result": "OK",
+      "log_sha256": null
+    },
+    {
+      "file": "test_format_preservation.py",
+      "exit_code": 0,
+      "tests": 7,
+      "result": "OK",
+      "log_sha256": null
+    },
+    {
+      "file": "test_format_operation_integrity.py",
+      "exit_code": 0,
+      "tests": 11,
+      "result": "OK",
+      "log_sha256": null
+    },
+    {
+      "file": "test_plan_compiler.py",
+      "exit_code": 0,
+      "tests": 7,
+      "result": "OK",
+      "log_sha256": null
+    },
+    {
+      "file": "test_revision_engine.py",
+      "exit_code": 0,
+      "tests": 27,
+      "result": "OK",
+      "log_sha256": null
+    },
+    {
+      "file": "test_target_scoped_format.py",
+      "exit_code": 0,
+      "tests": 12,
+      "result": "OK",
+      "log_sha256": null
+    },
+    {
+      "file": "test_minfix_baseline_regression.py",
+      "exit_code": 0,
+      "tests": 14,
+      "result": "OK",
+      "log_sha256": null
+    }
+  ],
+  "full_suite": {
+    "command": "python -m unittest discover -s tests -v",
+    "exit_code": 1,
+    "total": 779,
+    "passed": 775,
+    "failures": [
+      "test_mt11_path_b.Mt11PathBTests.test_path_b_full_lifecycle_and_real_docx_output",
+      "test_numbering_transaction.NumberingTransactionTests.test_author_decision_can_be_patch_provenance_without_fabricating_comment_ids",
+      "test_two_pass_overlap.TwoPassOverlapTests.test_two_target_compiled_plan_text_then_format_change_passes_verify"
+    ],
+    "errors": [
+      "test_revision_workflow.RevisionWorkflowTests.test_repreflight_of_changed_approved_source_requires_renewed_approval"
+    ],
+    "summary": "FAILED (failures=3, errors=1)",
+    "log_sha256": "fcdceff686047485bbb8924d4b8fda4f26d958c603b9384685d8f3e03f0718e5"
+  },
+  "baseline_failures_r6": [
+    "test_revision_workflow...repreflight ERROR",
+    "test_numbering_transaction...author_decision FAIL",
+    "test_two_pass_overlap...two_target FAIL"
+  ],
+  "r6_mt11_errors_eliminated": [
+    "test_path_b_full_lifecycle_and_real_docx_output",
+    "test_negative_anchor_offset_and_ownership_contracts"
+  ],
+  "r7_new_regression_remaining": [
+    "test_path_b_full_lifecycle_and_real_docx_output (FAIL at reference-graph mention set: unexpected 1-1)"
+  ],
+  "verdict": "FAIL"
+}
