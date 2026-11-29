@@ -2529,6 +2529,10 @@ def _physical_target_views(target: Mapping[str, Any]) -> list[Mapping[str, Any]]
         if "replacement_format_map" in target or "replacement_format_map" in segment:
             view["replacement_format_map"] = copy.deepcopy(segment.get("replacement_format_map", []))
         view["composite_segment_role"] = segment.get("role")
+        view["location_phrase"] = segment.get("location_phrase")
+        # Runtime-only back-reference; not serialized into the Plan or Apply report.
+        # It lets Preflight persist each segment's unique final-text locator.
+        view["_composite_segment_ref"] = segment
         result.append(view)
     return result
 
