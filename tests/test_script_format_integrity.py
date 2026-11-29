@@ -665,5 +665,23 @@ class ScriptFormatIntegrityTests(unittest.TestCase):
         self.assertFalse(script_integrity["passed"], script_integrity)
         self.assertTrue(script_integrity["unexpected_script_tokens"])
 
+    # Linked format-only targets must delegate source-character and insertion
+    # script-scope audits to their owning prose target.
+    def test_linked_format_only_target_is_recognized_for_audit_delegation(self):
+        self.assertTrue(cli._is_linked_format_only_target({
+            "find": "The inserted O2 value",
+            "replace": "The inserted O2 value",
+            "applies_to_target_index": 0,
+        }))
+        self.assertFalse(cli._is_linked_format_only_target({
+            "find": "The inserted O2 value",
+            "replace": "The inserted O2 value",
+        }))
+        self.assertFalse(cli._is_linked_format_only_target({
+            "find": "The inserted O2 value",
+            "replace": "The inserted O2 value",
+            "applies_to_target_index": True,
+        }))
+
 if __name__ == "__main__":
     unittest.main()
