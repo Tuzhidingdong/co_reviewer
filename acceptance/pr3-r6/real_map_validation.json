@@ -1,0 +1,41 @@
+{
+  "head": "81a8a1a2d8b94fa4ead52463b450e6efef87122d",
+  "plan_sha256": "2393946658bd34f78957939abaae488f1992557832f9a770aaef8b8fab4fc600",
+  "target": "REV-MT10-B[0]",
+  "p_idx": 28,
+  "find_start_in_paragraph": 135,
+  "source_offset_26_run": {
+    "ordinal": 5,
+    "start": 135,
+    "end": 162,
+    "vertAlign": null
+  },
+  "source_offset_27_run": {
+    "ordinal": 6,
+    "start": 162,
+    "end": 163,
+    "vertAlign": "subscript"
+  },
+  "checks": [
+    {
+      "label": "real_map_source_offset_26",
+      "result": "REJECTED",
+      "error": "REPLACEMENT_FORMAT_MAP_SCRIPT_SOURCE_RUN_MISMATCH: replacement offset 27 aligns to source offset 27 (subscript), but the segment selects source offset 26 from a different Run."
+    },
+    {
+      "label": "real_map_source_offset_26_with_authorized_ranges",
+      "result": "REJECTED",
+      "error": "REPLACEMENT_FORMAT_MAP_SCRIPT_SOURCE_RUN_MISMATCH: replacement offset 27 aligns to source offset 27 (subscript), but the segment selects source offset 26 from a different Run."
+    },
+    {
+      "label": "memory_only_corrected_source_offset_27",
+      "result": "REJECTED",
+      "error": "REPLACEMENT_FORMAT_MAP_SCRIPT_SOURCE_RUN_MISMATCH: replacement offset 59 aligns to source offset 59 (superscript), but the segment selects source offset 58 from a different Run."
+    },
+    {
+      "label": "memory_only_corrected_source_offset_27_with_authorized_ranges",
+      "result": "ACCEPTED",
+      "error": null
+    }
+  ]
+}
