@@ -2595,9 +2595,8 @@ def _validate_reference_citation_composites(plan: Mapping[str, Any]) -> list[str
         if (
             row["document"] != target.get("document")
             or row["part"] != target.get("part", "word/document.xml")
-            or row["source_p_idx"] != target.get("p_idx")
         ):
-            errors.append("%s document/part/paragraph does not match its owning target." % label)
+            errors.append("%s document/part does not match its owning target." % label)
         if (row["exact_source_find"] != target.get("find")
                 or row["exact_source_replace"] != target.get("replace")):
             errors.append("%s does not bind the exact logical prose find/replace." % label)
@@ -2621,7 +2620,9 @@ def _validate_reference_citation_composites(plan: Mapping[str, Any]) -> list[str
         # a matching file hash alone does not prove the selected paragraph/text slice.
         try:
             from co_reviewer.document_engine import NS, parse_xml, visible_text
-            with zipfile.ZipFile(source_path, "r") as archive:
+            from co_reviewer.working_view import accepted_view_docx_bytes
+            source_payload = accepted_view_docx_bytes(source_path.read_bytes())
+            with zipfile.ZipFile(io.BytesIO(source_payload), "r") as archive:
                 if row["part"] not in archive.namelist():
                     raise ValueError("source Word XML part is missing")
                 source_root = parse_xml(archive.read(row["part"]))
