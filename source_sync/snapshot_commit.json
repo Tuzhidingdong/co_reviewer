@@ -1,0 +1,9 @@
+{
+  "source_snapshot_commit": "fc6e35491e9b432de9b2ee471cd606422cacf468",
+  "readback_head": "fc6e35491e9b432de9b2ee471cd606422cacf468",
+  "files_checked": 154,
+  "mismatches": 0,
+  "comparison": "normalized CRLF->LF SHA-256 of each synced source blob vs local worktree manifest",
+  "verdict": "PASS",
+  "details": []
+}
