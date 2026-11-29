@@ -1507,6 +1507,7 @@ def validate_plan(plan: Any, require_approval: bool = True, check_approval_integ
                 if recorded_paths != expected_paths:
                     errors.append(f"{at}.verified_output_hashes must cover exactly the linked DOCX outputs.")
     errors.extend(_validate_reference_citation_transaction_coverage(plan))
+    errors.extend(_validate_reference_citation_composites(plan))
     return errors
 
 
@@ -1619,6 +1620,57 @@ def _normalize_prose_targets_around_reference_citations(plan: dict[str, Any]) ->
             )
         find_start = source_paragraph_text.find(old_find)
         return source_paragraph_text, find_start, find_start + len(old_find)
+
+    def project_citation_format_map(
+        source_map: Any,
+        replacement_start: int,
+        replacement_end: int,
+        source_start: int,
+        source_end: int,
+    ) -> list[dict[str, int]]:
+        """Project an exact format map onto one citation-free prose segment."""
+        if source_map is None:
+            return []
+        if not isinstance(source_map, list):
+            raise ValueError("REFERENCE_CITATION_COMPOSITE_FORMAT_MAP_INVALID: format map must be an array.")
+        projected: list[dict[str, int]] = []
+        cursor = 0
+        for segment in source_map:
+            if not isinstance(segment, Mapping):
+                raise ValueError("REFERENCE_CITATION_COMPOSITE_FORMAT_MAP_INVALID: segment must be an object.")
+            start, end, source_offset = (
+                segment.get("replacement_start"), segment.get("replacement_end"),
+                segment.get("source_offset"),
+            )
+            if any(not isinstance(value, int) or isinstance(value, bool)
+                   for value in (start, end, source_offset)):
+                raise ValueError("REFERENCE_CITATION_COMPOSITE_FORMAT_MAP_INVALID: offsets must be integers.")
+            if start < replacement_start or end > replacement_end:
+                # A segment crossing the citation boundary cannot belong to this
+                # prose fragment; contiguity below proves the projection is exact.
+                continue
+            if not source_start <= source_offset < source_end:
+                raise ValueError(
+                    "REFERENCE_CITATION_COMPOSITE_FORMAT_MAP_INVALID: source offset is outside this prose segment."
+                )
+            projected.append({
+                "replacement_start": start - replacement_start,
+                "replacement_end": end - replacement_start,
+                "source_offset": source_offset - source_start,
+            })
+        expected_end = replacement_end - replacement_start
+        position = 0
+        for row in projected:
+            if row["replacement_start"] != position or row["replacement_end"] <= row["replacement_start"]:
+                raise ValueError(
+                    "REFERENCE_CITATION_COMPOSITE_FORMAT_MAP_UNPROJECTABLE: the citation boundary splits a mapped segment."
+                )
+            position = row["replacement_end"]
+        if position != expected_end:
+            raise ValueError(
+                "REFERENCE_CITATION_COMPOSITE_FORMAT_MAP_UNPROJECTABLE: projected map does not cover the prose segment."
+            )
+        return projected
 
     def exact_source_paragraph(
         target: Mapping[str, Any],
@@ -1823,6 +1875,82 @@ def _normalize_prose_targets_around_reference_citations(plan: dict[str, Any]) ->
                             find_start=find_start,
                             find_end=find_end,
                         ):
+                            # Preserve the local source's two-segment composite path
+                            # as a narrow alternative when one replacement map can
+                            # be projected exactly before and after the citation.
+                            # A composite is permitted only for a map-only target;
+                            # explicit FormatChanges / two-pass scopes are not
+                            # projected and remain fail-closed.
+                            if (
+                                isinstance(target.get("replacement_format_map"), list)
+                                and bool(target.get("replacement_format_map"))
+                                and not target.get("format_operations")
+                                and not target.get("two_pass")
+                                and not target.get("allow_two_pass_overlap")
+                                and len(old_positions) == 1
+                                and len(new_positions) == 1
+                                and unchanged_count == 0
+                            ):
+                                old_at, new_at = old_token_at, new_token_at
+                                before_find, before_replace = old_find[:old_at], old_replace[:new_at]
+                                after_find = old_find[old_at + len(token):]
+                                after_replace = old_replace[new_at + len(token_new):]
+                                if not before_find or not after_find or not before_replace or not after_replace:
+                                    raise ValueError(
+                                        "REFERENCE_CITATION_COMPOSITE_SEGMENT_MISSING: mixed-format prose target "
+                                        f"{item.get('id')} must have real text on both sides of the citation."
+                                    )
+                                old_map = target.get("replacement_format_map")
+                                before_map = project_citation_format_map(
+                                    old_map, 0, new_at, 0, old_at,
+                                )
+                                after_map = project_citation_format_map(
+                                    old_map, new_at + len(token_new), len(old_replace),
+                                    old_at + len(token), len(old_find),
+                                )
+                                composite = {
+                                    "citation_operation_id": str(expectation.get("operation_id", "")),
+                                    "prose_revision_item_id": str(item.get("id", "")),
+                                    "prose_target_index": target_index,
+                                    "document": role,
+                                    "part": target.get("part", "word/document.xml"),
+                                    "source_p_idx": p_index(target),
+                                    "source_offset": prose_offset,
+                                    "source_docx_sha256": document.get("source_sha256"),
+                                    "exact_source_find": old_find,
+                                    "exact_source_replace": old_replace,
+                                    "citation_find": token,
+                                    "citation_replace": token_new,
+                                    "citation_relative_offset": old_at,
+                                    "segments": [
+                                        {
+                                            "role": "before_citation",
+                                            "find": before_find,
+                                            "replace": before_replace,
+                                            "source_offset_start": 0,
+                                            "replacement_format_map": before_map,
+                                        },
+                                        {
+                                            "role": "after_citation",
+                                            "find": after_find,
+                                            "replace": after_replace,
+                                            "source_offset_start": old_at + len(token),
+                                            "replacement_format_map": after_map,
+                                        },
+                                    ],
+                                }
+                                target["reference_citation_composite"] = composite
+                                records.append({
+                                    "revision_item_id": item.get("id"),
+                                    "target_index": target_index,
+                                    "document": role,
+                                    "part": target.get("part", "word/document.xml"),
+                                    "p_idx": p_index(target),
+                                    "mode": "composite_citation_segments",
+                                    **copy.deepcopy(composite),
+                                    "reused": False,
+                                })
+                                continue
                             raise ValueError(
                                 "REFERENCE_CITATION_DELEGATION_FORMAT_SCOPE_BLOCKED: mixed-format/two-pass prose target "
                                 f"{item.get('id')} cannot own a reference citation update without an exact "
@@ -2348,6 +2476,198 @@ def _validate_reference_citation_transaction_coverage(plan: Mapping[str, Any]) -
         expected_replace = find[:rel] + row["exact_replacement_citation"] + find[rel + len(token):]
         if expected_replace != row["exact_prose_source_replace"]:
             errors.append("%s prose replace is not the exact graph citation substitution." % label)
+    return errors
+
+
+_REFERENCE_CITATION_COMPOSITE_FIELDS = (
+    "citation_operation_id", "prose_revision_item_id", "prose_target_index",
+    "document", "part", "source_p_idx", "source_offset", "source_docx_sha256",
+    "exact_source_find", "exact_source_replace", "citation_find", "citation_replace",
+    "citation_relative_offset", "segments",
+)
+
+
+def _reference_citation_composites(plan: Mapping[str, Any]) -> dict[tuple[Any, int], dict[str, Any]]:
+    """Index composite prose targets split around a transaction-owned citation."""
+    result: dict[tuple[Any, int], dict[str, Any]] = {}
+    for item in plan.get("revision_items", []):
+        if not isinstance(item, Mapping):
+            continue
+        for target_index, target in enumerate(item.get("targets", [])):
+            if not isinstance(target, Mapping):
+                continue
+            row = target.get("reference_citation_composite")
+            if isinstance(row, Mapping):
+                result[(item.get("id"), target_index)] = {
+                    **copy.deepcopy(dict(row)),
+                    "prose_revision_item_id": item.get("id"),
+                    "prose_target_index": target_index,
+                }
+    return result
+
+
+def _composite_segment_operation_id(composite: Mapping[str, Any], segment_index: int) -> str:
+    return "%s:%s:composite:%d" % (
+        composite.get("prose_revision_item_id"), composite.get("prose_target_index"), segment_index
+    )
+
+
+def _physical_target_views(target: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """Expand one logical target into its citation-free physical PatchOperations."""
+    composite = target.get("reference_citation_composite")
+    if not isinstance(composite, Mapping):
+        return [target]
+    result = []
+    for segment_index, segment in enumerate(composite.get("segments", [])):
+        if not isinstance(segment, Mapping):
+            continue
+        view = dict(target)
+        view["find"] = segment["find"]
+        view["replace"] = segment["replace"]
+        view["operation_id"] = _composite_segment_operation_id(composite, segment_index)
+        view["target_identity_mode"] = "legacy_p_idx_explicit"
+        if "replacement_format_map" in target or "replacement_format_map" in segment:
+            view["replacement_format_map"] = copy.deepcopy(segment.get("replacement_format_map", []))
+        view["composite_segment_role"] = segment.get("role")
+        result.append(view)
+    return result
+
+
+def _validate_reference_citation_composites(plan: Mapping[str, Any]) -> list[str]:
+    """Fail closed unless every composite is an exact, hash-bound decomposition."""
+    from co_reviewer.identity import sha256_file
+
+    errors: list[str] = []
+    composites = _reference_citation_composites(plan)
+    if not composites:
+        return errors
+    transaction = plan.get("reference_transaction")
+    if not isinstance(transaction, Mapping):
+        return ["A prose target declares reference_citation_composite but the plan has no reference_transaction metadata."]
+    expectations = {
+        row.get("operation_id"): row
+        for row in transaction.get("updated_mention_expectations", [])
+        if isinstance(row, Mapping)
+    }
+    documents = transaction.get("documents", {})
+    seen_operations: dict[Any, tuple[Any, int]] = {}
+    for key, row in composites.items():
+        label = "composite[%s]" % (key,)
+        missing = [name for name in _REFERENCE_CITATION_COMPOSITE_FIELDS if name not in row]
+        if missing:
+            errors.append("%s is missing fields: %s" % (label, ", ".join(missing)))
+            continue
+        item, target_index = key
+        target = None
+        for candidate in plan.get("revision_items", []):
+            if isinstance(candidate, Mapping) and candidate.get("id") == item:
+                targets = candidate.get("targets", [])
+                if isinstance(targets, list) and 0 <= target_index < len(targets):
+                    target = targets[target_index]
+                break
+        if not isinstance(target, Mapping):
+            errors.append("%s points to a missing revision target." % label)
+            continue
+        if target.get("reference_citation_delegations") or target.get("reference_citation_transaction_coverage"):
+            errors.append("%s cannot be combined with delegation or coverage on one prose target." % label)
+        operation_id = row["citation_operation_id"]
+        expectation = expectations.get(operation_id)
+        if not isinstance(expectation, Mapping):
+            errors.append("%s cites operation %r which is not in the transaction expectations." % (label, operation_id))
+            continue
+        if operation_id in seen_operations:
+            errors.append("%s reuses citation operation %r already owned by %s." % (
+                label, operation_id, seen_operations[operation_id]))
+        else:
+            seen_operations[operation_id] = key
+        for field, expectation_field in (
+            ("document", "document"), ("part", "part"),
+            ("source_p_idx", "source_p_idx"), ("source_offset", "source_offset"),
+            ("citation_find", "find_text"), ("citation_replace", "replace_text"),
+        ):
+            if row[field] != expectation.get(expectation_field):
+                errors.append("%s.%s does not match the graph-bound transaction expectation." % (label, field))
+        if row["prose_revision_item_id"] != item or row["prose_target_index"] != target_index:
+            errors.append("%s prose coordinates do not match its owning target." % label)
+        if (row["exact_source_find"] != target.get("find")
+                or row["exact_source_replace"] != target.get("replace")):
+            errors.append("%s does not bind the exact logical prose find/replace." % label)
+        document = documents.get(row["document"]) if isinstance(documents, Mapping) else None
+        if not isinstance(document, Mapping):
+            errors.append("%s has no source document record." % label)
+            continue
+        source_path = Path(target.get("input_file", "")).expanduser()
+        try:
+            actual_sha = sha256_file(source_path)
+        except (OSError, TypeError, ValueError):
+            actual_sha = None
+        if (row["source_docx_sha256"] != document.get("source_sha256")
+                or actual_sha != document.get("source_sha256")):
+            errors.append("%s source DOCX SHA-256 is stale or does not match the transaction record." % label)
+            continue
+        find, replace = row["exact_source_find"], row["exact_source_replace"]
+        token, token_new = row["citation_find"], row["citation_replace"]
+        relative = row["citation_relative_offset"]
+        if (not isinstance(relative, int) or relative < 0
+                or relative + len(token) > len(find)
+                or find[relative:relative + len(token)] != token
+                or not isinstance(row["source_offset"], int)):
+            errors.append("%s citation relative offset is not an exact source slice." % label)
+        segments = row["segments"]
+        if not isinstance(segments, list) or len(segments) != 2:
+            errors.append("%s must declare exactly two citation-free prose segments." % label)
+            continue
+        before, after = segments
+        if not isinstance(before, Mapping) or not isinstance(after, Mapping):
+            errors.append("%s has a malformed segment." % label)
+            continue
+        if (before.get("role") != "before_citation" or after.get("role") != "after_citation"):
+            errors.append("%s segment roles are invalid." % label)
+        if (before.get("find", "") + token + after.get("find", "") != find
+                or before.get("replace", "") + token_new + after.get("replace", "") != replace):
+            errors.append("%s segments do not reconstruct the exact logical prose find/replace." % label)
+            continue
+        if not all(isinstance(segment.get("find"), str) and segment["find"]
+                   and isinstance(segment.get("replace"), str) and segment["replace"]
+                   for segment in (before, after)):
+            errors.append("%s has an empty prose segment." % label)
+            continue
+        new_relative = replace.find(token_new)
+        if new_relative < 0 or replace.count(token_new) != 1 or replace.count(token) != 0:
+            errors.append("%s replacement citation is not unique." % label)
+        for segment, absolute_source_start in (
+            (before, 0), (after, relative + len(token))
+        ):
+            seg_label = "%s[%s]" % (label, segment.get("role"))
+            if segment.get("source_offset_start") != absolute_source_start:
+                errors.append("%s source_offset_start is inconsistent." % seg_label)
+            source_slice = find[absolute_source_start:absolute_source_start + len(segment["find"])]
+            if source_slice != segment["find"]:
+                errors.append("%s find is not an exact source slice." % seg_label)
+            mapped = segment.get("replacement_format_map", [])
+            if not isinstance(mapped, list):
+                errors.append("%s format map must be an array." % seg_label)
+                continue
+            position = 0
+            for mapped_row in mapped:
+                if not isinstance(mapped_row, Mapping):
+                    errors.append("%s has a malformed format-map row." % seg_label)
+                    continue
+                start, end, source_offset = (
+                    mapped_row.get("replacement_start"), mapped_row.get("replacement_end"),
+                    mapped_row.get("source_offset"),
+                )
+                if any(not isinstance(value, int) or isinstance(value, bool)
+                       for value in (start, end, source_offset)):
+                    errors.append("%s has non-integer format-map offsets." % seg_label)
+                    continue
+                if (start != position or end <= start or end > len(segment["replace"])
+                        or not 0 <= source_offset < len(segment["find"])):
+                    errors.append("%s format map is not contiguous and citation-free." % seg_label)
+                    break
+                position = end
+            if position != len(segment["replace"]):
+                errors.append("%s format map does not cover the whole segment." % seg_label)
     return errors
 
 
