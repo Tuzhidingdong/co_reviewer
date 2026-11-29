@@ -449,59 +449,54 @@ class ScriptFormatIntegrityTests(unittest.TestCase):
         self.assertTrue(integrity["ambiguous_mappings"])
 
 
-    # 15. A source-Run map anchor must not pull a later script token into an
-    #    unrelated replacement segment just because the same digit occurs there.
+    # 15. Repeated digits in different contexts must not inherit script
+    #     formatting through a replacement segment anchored to an earlier plain Run.
     def test_format_map_source_offset_does_not_reanchor_script_to_duplicate_number(self):
         old = "O2 rate is 20 units."
         new = "O2 rate is now 20 units."
         source_script_offset = old.index("O2") + 1
-        source_para = _paragraph([
-            (old[:source_script_offset], None),
-            ("2", "subscript"),
-            (old[source_script_offset + 1:], None),
-        ])
-
-        output_script_offset = new.index("O2") + 1
-        marked_para = _paragraph([
-            (new[:output_script_offset], None),
-            ("2", "subscript"),
-            (new[output_script_offset + 1:], None),
-        ])
-        clean_para = _paragraph([
-            (new[:output_script_offset], None),
-            ("2", "subscript"),
-            (new[output_script_offset + 1:], None),
-        ])
+        make_styled_docx(self.input, [[
+            (old[:source_script_offset], {}),
+            ("2", {"vertAlign": "subscript"}),
+            (old[source_script_offset + 1:], {}),
+        ]])
 
         # Both replacement segments deliberately point at source offset 0,
-        # a plain Run. The second segment contains "20" but not "O2".
-        # source_offset is not permission to scan ahead into the subscript Run.
+        # the initial plain Run. The second segment contains "20" but not "O2".
+        # source_offset must not scan ahead into the later subscript Run.
         split = new.index("20")
         format_map = [
             {"replacement_start": 0, "replacement_end": split, "source_offset": 0},
             {"replacement_start": split, "replacement_end": len(new), "source_offset": 0},
         ]
+        output_script_offset = new.index("O2") + 1
+        format_operations = [{
+            "find": "2",
+            "scope_find": new,
+            "scope_offset": output_script_offset,
+            "properties": {"vertAlign": "subscript"},
+        }]
         expected = cli._independent_script_expectation(
-            source_para, old, new,
-            part="word/document.xml", p_idx=0, format_map=format_map,
+            _paragraph([
+                (old[:source_script_offset], None),
+                ("2", "subscript"),
+                (old[source_script_offset + 1:], None),
+            ]),
+            old, new, part="word/document.xml", p_idx=0, format_map=format_map,
         )
         self.assertEqual(expected, {output_script_offset: "subscript"})
         self.assertNotIn(new.index("20"), expected)
 
-        integrity = cli.verify_script_integrity(
-            source_para, marked_para, clean_para,
-            {
-                "find": old,
-                "replace": new,
-                "document": "Manuscript",
-                "p_idx": 0,
-                "replacement_format_map": format_map,
-            },
+        plan = self._plan(
+            old, new, format_map,
+            format_operations=format_operations, two_pass=True,
         )
-        self.assertTrue(integrity["passed"], integrity)
-        self.assertFalse(integrity["unexpected_script_tokens"])
-        self.assertFalse(integrity["lost_tokens"])
-
+        verification = self._apply_and_verify(plan)
+        self.assertTrue(verification["passed"], verification)
+        checks = verification["results"][0]["checks"]
+        self.assertTrue(checks["format_integrity"]["passed"], checks["format_integrity"])
+        self.assertTrue(checks["script_integrity"]["passed"], checks["script_integrity"])
+        self.assertEqual(self._inserted_script_offsets(), {output_script_offset: "subscript"})
 
 if __name__ == "__main__":
     unittest.main()
