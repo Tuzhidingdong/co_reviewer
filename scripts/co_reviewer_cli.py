@@ -2529,6 +2529,7 @@ def _physical_target_views(target: Mapping[str, Any]) -> list[Mapping[str, Any]]
         view["replace"] = segment["replace"]
         view["operation_id"] = _composite_segment_operation_id(composite, segment_index)
         view["target_identity_mode"] = "legacy_p_idx_explicit"
+        view["p_idx"] = composite["source_p_idx"]
         if "replacement_format_map" in target or "replacement_format_map" in segment:
             view["replacement_format_map"] = copy.deepcopy(segment.get("replacement_format_map", []))
         view["composite_segment_role"] = segment.get("role")
