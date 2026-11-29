@@ -1,0 +1,41 @@
+R8 acceptance — redacted command/result log (no credentials, no manuscript text)
+===============================================================================
+
+Checkout
+  git clone fix/verify-script-map-alignment-20261129 -> HEAD 93fbf1ecdb6591a7b10e771efa2b7fe85a6c6fd2, clean
+  HEAD^ = cadd63b4eb212ede1b9bd5779b615de3c2fc2e56
+  diff f8d7e8c..HEAD -> scripts/co_reviewer/v232_contract.py, tests/test_v232_contract.py only
+  Python 3.13.9; lxml 6.1.1
+
+Selector attempts
+  python -m unittest tests.test_v232_contract.V232ContractTests.test_docx_reference_extractor_does_not_treat_unit_exponent_as_citation -v
+    exit 1; ModuleNotFoundError (tests is not a package)
+  python -m unittest discover -s tests -p test_v232_contract.py -k test_docx_reference_extractor_does_not_treat_unit_exponent_as_citation -v
+    exit 0; 1 test OK
+  python -m unittest discover -s tests -p test_v232_contract.py -k test_docx_reference_extractor_emits_superscript_and_bibliography_profile_evidence -v
+    exit 0; 1 test OK
+
+Suites
+  test_v232_contract.py  exit 0; 56 tests OK
+  test_mt11_path_b.py    exit 0; 3 tests OK (R7 graph failure eliminated)
+
+Full suite
+  python -m unittest discover -s tests -v
+  exit 1; Ran 780 tests; FAILED (failures=2, errors=1) -> 777 passed
+  historical baseline only:
+    ERROR test_revision_workflow...test_repreflight_of_changed_approved_source_requires_renewed_approval
+    FAIL  test_numbering_transaction...test_author_decision_can_be_patch_provenance_without_fabricating_comment_ids
+    FAIL  test_two_pass_overlap...test_two_target_compiled_plan_text_then_format_change_passes_verify
+  no new failure; no baseline failure eliminated.
+
+Synthetic evidence harness (R8/temp only)
+  recreates neutral fixture: cm + superscript -1 + standalone superscript 1 + reference list
+  citation_marker_events = [("1", ["1"])]
+  citation mentions = 1 ("1", numeric_superscript)
+  unit exponent -1 excluded; standalone 1 preserved.
+
+SHA audit
+  17 protected real files -> changed=0 vs R7 audit
+  no real Apply/Clean/Verify/Final Gate; no Round_01 writes.
+
+Verdict: PASS (R8 narrow fix; only historical baseline failures remain).

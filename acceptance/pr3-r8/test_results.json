@@ -1,0 +1,74 @@
+{
+  "head": "93fbf1ecdb6591a7b10e771efa2b7fe85a6c6fd2",
+  "parent": "cadd63b4eb212ede1b9bd5779b615de3c2fc2e56",
+  "environment": {
+    "python": "3.13.9",
+    "lxml": "6.1.1"
+  },
+  "exact_selector_attempt": {
+    "command": "python -m unittest tests.test_v232_contract.V232ContractTests.test_docx_reference_extractor_does_not_treat_unit_exponent_as_citation -v",
+    "exit_code": 1,
+    "reason": "tests/ is not a Python package; ModuleNotFoundError: tests.test_v232_contract"
+  },
+  "regressions": [
+    {
+      "name": "test_docx_reference_extractor_does_not_treat_unit_exponent_as_citation",
+      "selector": "python -m unittest discover -s tests -p test_v232_contract.py -k test_docx_reference_extractor_does_not_treat_unit_exponent_as_citation -v",
+      "exit_code": 0,
+      "result": "1 test OK",
+      "log_sha256": "0841b39c230250a51d594025890f2660be434a8d68430a9b507f6b28ef0453c8"
+    },
+    {
+      "name": "test_docx_reference_extractor_emits_superscript_and_bibliography_profile_evidence",
+      "selector": "python -m unittest discover -s tests -p test_v232_contract.py -k test_docx_reference_extractor_emits_superscript_and_bibliography_profile_evidence -v",
+      "exit_code": 0,
+      "result": "1 test OK",
+      "log_sha256": "6b24fd53bb5d7fdd5e5d64047a62c92246af7ed8d096571b2d1e63901d721914"
+    }
+  ],
+  "suites": [
+    {
+      "file": "test_v232_contract.py",
+      "exit_code": 0,
+      "tests": 56,
+      "result": "OK"
+    },
+    {
+      "file": "test_mt11_path_b.py",
+      "exit_code": 0,
+      "tests": 3,
+      "result": "OK"
+    }
+  ],
+  "full_suite": {
+    "command": "python -m unittest discover -s tests -v",
+    "exit_code": 1,
+    "total": 780,
+    "passed": 777,
+    "failures": 2,
+    "errors": 1,
+    "summary": "FAILED (failures=2, errors=1)",
+    "failure_names": [
+      "test_numbering_transaction.NumberingTransactionTests.test_author_decision_can_be_patch_provenance_without_fabricating_comment_ids",
+      "test_two_pass_overlap.TwoPassOverlapTests.test_two_target_compiled_plan_text_then_format_change_passes_verify"
+    ],
+    "error_names": [
+      "test_revision_workflow.RevisionWorkflowTests.test_repreflight_of_changed_approved_source_requires_renewed_approval"
+    ],
+    "classification": "all three are historical baseline failures (R2/R6/R7); no new failure",
+    "log_sha256": "599b6cccfcc85188ac23e4b8d60829897015588f7dd633af0257d2438d67479a"
+  },
+  "docx_evidence": {
+    "file": "unit_exponent_evidence.json",
+    "checks": {
+      "unit_exponent_-1_excluded": true,
+      "standalone_superscript_1_event": true,
+      "only_one_citation_mention_number_1": true
+    }
+  },
+  "sha_audit": {
+    "protected_files": 17,
+    "changed": 0
+  },
+  "verdict": "PASS"
+}

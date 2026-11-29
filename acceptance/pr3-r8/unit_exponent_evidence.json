@@ -1,0 +1,27 @@
+{
+  "fixture": "neutral placeholder from test_docx_reference_extractor_does_not_treat_unit_exponent_as_citation",
+  "docx_path": "PR3_ACCEPTANCE_R8/temp/unit-exponent-and-citation.docx",
+  "body_text_preview": "The wavenumber is cm-1 and prior work1",
+  "citation_profile_modes": [
+    "numeric_superscript"
+  ],
+  "citation_marker_events": [
+    [
+      "1",
+      [
+        "1"
+      ]
+    ]
+  ],
+  "citation_mentions": [
+    {
+      "number": "1",
+      "reference_mechanism": "numeric_superscript"
+    }
+  ],
+  "expected": {
+    "unit_exponent_-1_excluded": true,
+    "standalone_superscript_1_event": true,
+    "only_one_citation_mention_number_1": true
+  }
+}
