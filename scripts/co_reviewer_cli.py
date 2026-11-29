@@ -1733,6 +1733,31 @@ def _normalize_prose_targets_around_reference_citations(plan: dict[str, Any]) ->
                 if source_offset < find_start or source_offset >= find_end:
                     continue
 
+                existing_composite = target.get("reference_citation_composite")
+                if existing_composite is not None:
+                    if (
+                        isinstance(existing_composite, Mapping)
+                        and existing_composite.get("citation_operation_id") == expectation.get("operation_id")
+                        and existing_composite.get("exact_source_find") == old_find
+                        and existing_composite.get("exact_source_replace") == old_replace
+                    ):
+                        records.append({
+                            "revision_item_id": item.get("id"),
+                            "target_index": target_index,
+                            "document": role,
+                            "part": target.get("part", "word/document.xml"),
+                            "p_idx": p_index(target),
+                            "mode": "composite_citation_segments",
+                            **copy.deepcopy(dict(existing_composite)),
+                            "reused": True,
+                        })
+                        continue
+                    raise ValueError(
+                        "REFERENCE_CITATION_COMPOSITE_MULTIPLE_CITATIONS_UNSUPPORTED: "
+                        "one logical prose target cannot own multiple citation composites; "
+                        "split it into separate authorized targets."
+                    )
+
                 old_positions = _exact_token_positions(old_find, token)
                 unchanged_positions = _exact_token_positions(old_replace, token)
                 new_positions = _exact_token_positions(old_replace, token_new)
