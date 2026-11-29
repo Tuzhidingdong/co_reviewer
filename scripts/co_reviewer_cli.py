@@ -2316,11 +2316,10 @@ def _reference_citation_transaction_coverage(plan: Mapping[str, Any]) -> dict[tu
                 continue
             row = target.get("reference_citation_transaction_coverage")
             if isinstance(row, Mapping):
-                result[(item.get("id"), target_index)] = {
-                    **copy.deepcopy(dict(row)),
-                    "prose_revision_item_id": item.get("id"),
-                    "prose_target_index": target_index,
-                }
+                # Preserve the stored owner coordinates. The validator must
+                # compare them with the actual Plan location rather than
+                # silently repairing them while building its lookup index.
+                result[(item.get("id"), target_index)] = copy.deepcopy(dict(row))
     return result
 
 
