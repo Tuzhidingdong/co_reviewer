@@ -1,0 +1,50 @@
+R11 execution-ready authorization package — redacted command/result log
+========================================================================
+
+Baseline
+  PR #3 open/Draft/unmerged; HEAD 93fbf1ecdb6591a7b10e771efa2b7fe85a6c6fd2, clean
+  R10 plan/receipt local SHAs verified (8b260c48... / 953bf395...)
+  Round_01 input DOCX: cover 9fbf54eb..., main 2c7f55b8..., si bdd617fa...
+  Coverage file 87ee3324..., internal ebecbb83...
+  Round_01 snapshot 77 files -> reports/round01_before.json
+
+Path binding
+  R11/candidate/intents.json: input paths = real Round_01/input/*.docx
+  output paths = R11/output/*.R11.marked.docx (3 unique, parent empty)
+  11 stale explicit maps removed from candidate copy
+
+Map generation
+  official build_auto_replacement_format_map(allow_dominant_replace_fallback=True) on real source DOCX
+  tools/fix_script_maps.py NOT run; no nearest-plain logic used
+  REV-MT10-B[0] 9 segments, [27,28) source_offset=27
+  offset 26 = ordinary H run ordinal 5 [135,162); offset 27 = subscript 2 run ordinal 6 [162,163)
+
+CLI stages
+  compile-plan --intents R11 intents --instruction-coverage REAL Round_01 coverage \
+    --instruction-analysis REAL Round_01 analysis --out R11/candidate/revision_plan.r11.json
+    exit 0; 30 revision items
+  preflight-plan --plan R11 plan --out R11/reports/preflight_report.json
+    exit 0; 44/44 safe
+  semantic validation: 19 mapped targets PASS, 0 FAIL
+  negative in-memory 26 -> REJECTED REPLACEMENT_FORMAT_MAP_SCRIPT_SOURCE_RUN_MISMATCH
+  diff vs R10: 0 map changes, 44 path changes, 0 unexpected semantic changes
+  diff vs old authorized: 7 map regenerations, 44 path changes, 0 unexpected semantic changes
+
+Authorization
+  authorize-instruction-plan --plan R11 preflighted plan --instruction-coverage REAL Round_01 coverage \
+    --assessment R11 assessment --out-plan R11 revision_plan.authorized.json \
+    --out-authorization R11 instruction_based_authorization.json \
+    --instruction-analysis REAL Round_01 analysis
+    exit 0; authorized targets 44
+  receipt status authorized; validator read-back errors = []
+  validate-plan on authorized plan: [VALID] 30 items / 44 targets, exit 0
+  new plan file SHA 7f7ccf72..., new receipt file SHA 219fba9b..., internal auth sha 3d7f63b2...
+
+Path audit
+  44 targets: inputs exist and SHA match; outputs unique and under R11/output; output dir empty
+
+SHA audit
+  Round_01 after: 77 files, changed=0
+  no Apply/Clean/Verify/Final Gate; no DOCX generated; no Round_01 writes
+
+Verdict: PASS (execution package ready, not applied); Apply awaits separate explicit authorization.

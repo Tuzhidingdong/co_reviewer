@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0",
+  "code_head": "93fbf1ecdb6591a7b10e771efa2b7fe85a6c6fd2",
+  "plan_file": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\candidate\\revision_plan.authorized.json",
+  "plan_sha256": "7f7ccf72dd0a5f165a2d9e03ec1050af0e270e49b84cf8ba5f11182af516ac0f",
+  "receipt_file": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\candidate\\instruction_based_authorization.json",
+  "receipt_sha256": "219fba9bd7eed96222c1bc15f9787e50b80762eb9e26b870d72d2e25681f2223",
+  "receipt_internal_authorization_sha256": "3d7f63b23ef1897802bea17eddcef157e4b91d48251ef9b14f0e0804eb23b615",
+  "receipt_status": "authorized",
+  "receipt_type": "instruction_based_authorization",
+  "authorized_targets": 44,
+  "authorized_requirements": 32,
+  "coverage_internal_sha256": "ebecbb83cab8a54f77ec0ded2e6ca54edd2f52682d7b6b9774420f622447454b",
+  "instruction_sha256": "d544523bf733add1bfeff5fc4d0112ba9caacaada592652268d3051c30fcdb5f",
+  "real_input_paths": [
+    "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\Cover_Letter_Nature_Water.docx",
+    "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\SI_water_WangChunli_clean.docx",
+    "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx"
+  ],
+  "r11_marked_outputs": [
+    "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\CoverLetter.R11.marked.docx",
+    "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+    "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\SI.R11.marked.docx"
+  ],
+  "future_apply_report": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\reports\\apply_report.json",
+  "future_clean_outputs": [
+    "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.clean.docx",
+    "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\CoverLetter.R11.clean.docx",
+    "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\SI.R11.clean.docx"
+  ],
+  "path_audit": 44,
+  "validation": "30 items / 44 targets VALID; preflight 44/44; semantic 19/19; verifier errors=[]",
+  "h2o_map": "[27,28) source_offset=27; 9 segments",
+  "negative_26": "REJECTED REPLACEMENT_FORMAT_MAP_SCRIPT_SOURCE_RUN_MISMATCH",
+  "diff_vs_old": {
+    "map_changes": 7,
+    "path_changes": 44,
+    "unexpected_semantic_changes": 0
+  },
+  "round01_files": 77,
+  "round01_changed": 0,
+  "apply_executed": false
+}

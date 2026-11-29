@@ -1,0 +1,460 @@
+{
+  "validator_errors": [],
+  "targets": 44,
+  "inputs_ok": true,
+  "outputs_in_r11": true,
+  "output_files_present": 0,
+  "unique_outputs": 3,
+  "output_dir_file_count": 0,
+  "auth_status": "authorized",
+  "auth_targets": 44,
+  "auth_requirements": 32,
+  "auth_plan_sha_match": true,
+  "auth_coverage_sha": "ebecbb83cab8a54f77ec0ded2e6ca54edd2f52682d7b6b9774420f622447454b",
+  "auth_source_sha": "d544523bf733add1bfeff5fc4d0112ba9caacaada592652268d3051c30fcdb5f",
+  "new_plan_sha": "7f7ccf72dd0a5f165a2d9e03ec1050af0e270e49b84cf8ba5f11182af516ac0f",
+  "new_receipt_sha": "219fba9bd7eed96222c1bc15f9787e50b80762eb9e26b870d72d2e25681f2223",
+  "internal_authorization_sha": "3d7f63b23ef1897802bea17eddcef157e4b91d48251ef9b14f0e0804eb23b615",
+  "target_rows": [
+    {
+      "item": "REV-CL01-A",
+      "idx": 0,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\Cover_Letter_Nature_Water.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\CoverLetter.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-CL01-A",
+      "idx": 1,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\Cover_Letter_Nature_Water.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\CoverLetter.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-CL02-A",
+      "idx": 0,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\Cover_Letter_Nature_Water.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\CoverLetter.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-CL02-A",
+      "idx": 1,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\Cover_Letter_Nature_Water.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\CoverLetter.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-CL03-A",
+      "idx": 0,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\Cover_Letter_Nature_Water.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\CoverLetter.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-CL04-A",
+      "idx": 0,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\Cover_Letter_Nature_Water.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\CoverLetter.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-CL04-A",
+      "idx": 1,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\Cover_Letter_Nature_Water.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\CoverLetter.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-MT01-A",
+      "idx": 0,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-MT02-A",
+      "idx": 0,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-MT03-A",
+      "idx": 0,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-MT03-B",
+      "idx": 0,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-MT04-A",
+      "idx": 0,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-MT06-A",
+      "idx": 0,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-MT06-A",
+      "idx": 1,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-MT07-A",
+      "idx": 0,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-MT08-A",
+      "idx": 0,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-MT08-A",
+      "idx": 1,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-MT09-A",
+      "idx": 0,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-MT09-A",
+      "idx": 1,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-MT09-B",
+      "idx": 0,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-MT10-A",
+      "idx": 0,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-MT10-A",
+      "idx": 1,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-MT10-B",
+      "idx": 0,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-MT10-B",
+      "idx": 1,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-MT10-C",
+      "idx": 0,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-MT10-INS34",
+      "idx": 0,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-MT10-INS33",
+      "idx": 0,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-MT10-REN33",
+      "idx": 0,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-MT10-REN34",
+      "idx": 0,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-MT10-REN35",
+      "idx": 0,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-MT11-A",
+      "idx": 0,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-MT11-A",
+      "idx": 1,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-MT12-A",
+      "idx": 0,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-MT12-A",
+      "idx": 1,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-MT13-A",
+      "idx": 0,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-MT13-A",
+      "idx": 1,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-MT15-A",
+      "idx": 0,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-MT15-A",
+      "idx": 1,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-MT17-A",
+      "idx": 0,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-SI03-A",
+      "idx": 0,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\SI_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\SI.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-SI03-A",
+      "idx": 1,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\SI_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\SI.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-SI04-A",
+      "idx": 0,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\SI_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\SI.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-SI04-A",
+      "idx": 1,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\SI_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\SI.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    },
+    {
+      "item": "REV-SI09-A",
+      "idx": 0,
+      "input": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\SI_water_WangChunli_clean.docx",
+      "input_exists": true,
+      "input_sha_ok": true,
+      "output": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\SI.R11.marked.docx",
+      "output_in_r11": true,
+      "output_exists": false
+    }
+  ]
+}
