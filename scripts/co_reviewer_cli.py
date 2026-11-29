@@ -1830,6 +1830,82 @@ def _normalize_prose_targets_around_reference_citations(plan: dict[str, Any]) ->
                                 "independent citation format segment and a graph-bound source Run."
                             )
                         # Fall through to the standard delegation branch below:
+                        # If the citation is embedded in a mixed-format prose rewrite,
+                        # split the logical target into two citation-free physical edits.
+                        # The transaction remains the only writer of the citation token.
+                        if target.get("replacement_format_map") and not (
+                            target.get("format_operations")
+                            or target.get("two_pass")
+                            or target.get("allow_two_pass_overlap")
+                            or target.get("revision_scoped_format_change")
+                        ):
+                            if existing_delegations or target.get("reference_citation_transaction_coverage") is not None:
+                                raise ValueError(
+                                    "REFERENCE_CITATION_DELEGATION_MIXED_OWNERSHIP: one prose target cannot mix "
+                                    "coverage, delegation and composition."
+                                )
+                            before_find = old_find[:old_token_at]
+                            before_replace = old_replace[:new_token_at]
+                            after_find = old_find[old_token_at + len(token):]
+                            after_replace = old_replace[new_token_at + len(token_new):]
+                            if not all((before_find, before_replace, after_find, after_replace)):
+                                raise ValueError(
+                                    "REFERENCE_CITATION_COMPOSITE_SEGMENT_MISSING: both citation-free prose segments "
+                                    "must contain non-empty source and replacement text."
+                                )
+                            old_map = target.get("replacement_format_map")
+                            before_map = _project_reference_citation_format_map(
+                                old_map, 0, new_token_at, 0, old_token_at
+                            )
+                            after_map = _project_reference_citation_format_map(
+                                old_map, new_token_at + len(token_new), len(old_replace),
+                                old_token_at + len(token), len(old_find)
+                            )
+                            composite = {
+                                "citation_operation_id": str(expectation.get("operation_id", "")),
+                                "prose_revision_item_id": str(item.get("id", "")),
+                                "prose_target_index": target_index,
+                                "document": role,
+                                "part": target.get("part", "word/document.xml"),
+                                "source_p_idx": p_index(target),
+                                "source_offset": source_offset,
+                                "source_docx_sha256": document.get("source_sha256"),
+                                "exact_source_find": old_find,
+                                "exact_source_replace": old_replace,
+                                "citation_find": token,
+                                "citation_replace": token_new,
+                                "citation_relative_offset": old_token_at,
+                                "segments": [
+                                    {
+                                        "role": "before_citation",
+                                        "find": before_find,
+                                        "replace": before_replace,
+                                        "source_offset_start": 0,
+                                        "replacement_format_map": before_map,
+                                    },
+                                    {
+                                        "role": "after_citation",
+                                        "find": after_find,
+                                        "replace": after_replace,
+                                        "source_offset_start": old_token_at + len(token),
+                                        "replacement_format_map": after_map,
+                                    },
+                                ],
+                            }
+                            target["reference_citation_composite"] = composite
+                            records.append({
+                                "revision_item_id": item.get("id"),
+                                "target_index": target_index,
+                                "document": role,
+                                "part": target.get("part", "word/document.xml"),
+                                "p_idx": p_index(target),
+                                "mode": "composite_citation_segments",
+                                **copy.deepcopy(composite),
+                                "reused": False,
+                            })
+                            continue
+                        # For any non-projectable mixed format/two-pass case, retain
+                        # the strict, exact-citation-segment gate below.
                         # the prose PatchOperation is the only text writer and the
                         # Reference Transaction operation remains a logical,
                         # separately verified transaction expectation.
@@ -2359,6 +2435,60 @@ _REFERENCE_CITATION_COMPOSITE_FIELDS = (
     "exact_source_find", "exact_source_replace", "citation_find", "citation_replace",
     "citation_relative_offset", "segments",
 )
+
+
+def _project_reference_citation_format_map(
+    source_map: Any,
+    replacement_start: int,
+    replacement_end: int,
+    source_start: int,
+    source_end: int,
+) -> list[dict[str, int]]:
+    """Project a replacement format map onto one citation-free prose segment."""
+    if source_map is None:
+        return []
+    if not isinstance(source_map, list):
+        raise ValueError("REFERENCE_CITATION_COMPOSITE_FORMAT_MAP_INVALID: format map must be an array.")
+    projected: list[dict[str, int]] = []
+    for segment in source_map:
+        if not isinstance(segment, Mapping):
+            raise ValueError("REFERENCE_CITATION_COMPOSITE_FORMAT_MAP_INVALID: segment must be an object.")
+        start, end, source_offset = (
+            segment.get("replacement_start"), segment.get("replacement_end"),
+            segment.get("source_offset"),
+        )
+        if any(not isinstance(value, int) or isinstance(value, bool)
+               for value in (start, end, source_offset)):
+            raise ValueError("REFERENCE_CITATION_COMPOSITE_FORMAT_MAP_INVALID: offsets must be integers.")
+        if start < 0 or end <= start or end > replacement_end:
+            raise ValueError("REFERENCE_CITATION_COMPOSITE_FORMAT_MAP_INVALID: replacement offsets are invalid.")
+        if start < replacement_start or end > replacement_end:
+            if start < replacement_end and end > replacement_start:
+                raise ValueError(
+                    "REFERENCE_CITATION_COMPOSITE_FORMAT_MAP_UNPROJECTABLE: the citation boundary splits a mapped segment."
+                )
+            continue
+        if not source_start <= source_offset < source_end:
+            raise ValueError(
+                "REFERENCE_CITATION_COMPOSITE_FORMAT_MAP_INVALID: source offset is outside this prose segment."
+            )
+        projected.append({
+            "replacement_start": start - replacement_start,
+            "replacement_end": end - replacement_start,
+            "source_offset": source_offset - source_start,
+        })
+    position = 0
+    for row in projected:
+        if row["replacement_start"] != position or row["replacement_end"] <= row["replacement_start"]:
+            raise ValueError(
+                "REFERENCE_CITATION_COMPOSITE_FORMAT_MAP_UNPROJECTABLE: projected map is not contiguous."
+            )
+        position = row["replacement_end"]
+    if position != replacement_end - replacement_start:
+        raise ValueError(
+            "REFERENCE_CITATION_COMPOSITE_FORMAT_MAP_UNPROJECTABLE: projected map does not cover the prose segment."
+        )
+    return projected
 
 
 def _reference_citation_composites(plan: Mapping[str, Any]) -> dict[tuple[Any, int], dict[str, Any]]:
