@@ -3394,13 +3394,13 @@ def _independent_script_expectation(
     p_idx: int,
     format_map: list[dict] | None = None,
 ) -> dict[int, str]:
-    """Independently map source script runs to replacement character offsets.
+    """Independently align source script formatting with replacement characters.
 
-    When a replacement_format_map exists, its source-offset anchors are the
-    authoritative token-to-segment mapping; the exact source script token is
-    then matched inside its segment. Otherwise difflib aligns the approved
-    find/replace pair. This never calls the Apply writer and never reuses its
-    baseline-reset heuristic. Returns {replacement_offset: vertAlign}.
+    replacement_format_map.source_offset selects a source Run for Apply's
+    formatting inheritance; it is not a source-to-replacement text alignment.
+    Verify therefore aligns the complete approved find/replace strings
+    independently of the format map. This never calls the Apply writer and
+    never reuses its baseline-reset heuristic. Returns {replacement_offset: vertAlign}.
     """
     result: dict[int, str] = {}
     if not isinstance(find, str) or not isinstance(replacement, str):
@@ -3432,76 +3432,13 @@ def _independent_script_expectation(
     if source_start < 0:
         return result
 
-    if isinstance(format_map, list) and format_map:
-        find_limit = source_start + len(find)
-        for segment in format_map:
-            if not isinstance(segment, dict):
-                continue
-            rep_start = segment.get("replacement_start")
-            rep_end = segment.get("replacement_end")
-            source_offset = segment.get("source_offset")
-            if not all(
-                isinstance(value, int) and not isinstance(value, bool)
-                for value in (rep_start, rep_end, source_offset)
-            ):
-                continue
-            if rep_start < 0 or rep_end <= rep_start or rep_end > len(replacement):
-                continue
-            segment_text = replacement[rep_start:rep_end]
-            normalized_segment = _normalized_script_text(segment_text)
-            cursor_abs = source_start + source_offset
-            segment_end = min(cursor_abs + len(segment_text), find_limit)
-            while cursor_abs < segment_end:
-                alignment = source_script.get(cursor_abs)
-                if alignment is None:
-                    cursor_abs += 1
-                    continue
-                token_end = cursor_abs + 1
-                while token_end < segment_end and source_script.get(token_end) == alignment:
-                    token_end += 1
-                source_index = cursor_abs - source_start
-                token = _normalized_script_text(find[source_index:token_end - source_start])
-                if token and not any(character.isspace() for character in token):
-                    token_before = _normalized_script_text(find[max(0, source_index - 4):source_index])
-                    token_after = _normalized_script_text(
-                        find[source_index + len(token):source_index + len(token) + 4]
-                    )
-                    positions: list[int] = []
-                    search = 0
-                    while True:
-                        found = normalized_segment.find(token, search)
-                        if found < 0:
-                            break
-                        positions.append(found)
-                        search = found + 1
-                    if (
-                        not positions and token.isdigit()
-                        and len(normalized_segment) >= len(token)
-                        and normalized_segment[:len(token)].isdigit()
-                    ):
-                        # A same-length numeric replacement inherits the
-                        # source script token (e.g. a revised numeric value).
-                        positions.append(0)
-                    unique_token = len(positions) == 1
-                    for position in positions:
-                        segment_before = _normalized_script_text(
-                            normalized_segment[max(0, position - 4):position]
-                        )
-                        segment_after = _normalized_script_text(
-                            normalized_segment[position + len(token):position + len(token) + 4]
-                        )
-                        at_segment_start = position == 0 and source_offset == source_index
-                        context_match = (
-                            segment_before == token_before and segment_after == token_after
-                        )
-                        if not (at_segment_start or context_match or unique_token):
-                            continue
-                        for offset in range(position, position + len(token)):
-                            if not normalized_segment[offset].isspace():
-                                result[rep_start + offset] = alignment
-                cursor_abs = token_end
-        return result
-
+    # A format-map source_offset selects the source Run used by Apply. It
+    # must not be treated as a text-alignment anchor or as the start of a
+    # source scan window whose length comes from replacement text. Such a
+    # window can cross into a later script Run and, with a repeated token,
+    # incorrectly transfer its formatting to an unrelated replacement token.
+    # Keep Verify source-to-replacement character alignment independent:
+    # the exact find/replace pair is aligned as a whole below.
     # One-for-one minus normalization keeps offsets stable while aligning a
     # source Unicode minus with an ASCII minus in the replacement.
     for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(
