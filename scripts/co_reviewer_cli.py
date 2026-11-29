@@ -4521,22 +4521,35 @@ def _verify_inserted_script_scope(
     format_operations: Any,
     inherited_alignments: dict[int, str] | None = None,
 ) -> dict[str, Any]:
-    """Verify that inserted superscript/subscript characters stay inside authorized targets."""
+    """Verify inserted script formatting against mapped provenance and scoped operations."""
     if not isinstance(format_operations, list):
         return {"passed": False, "checked": True, "errors": ["format_operations must be an array."]}
+
+    errors: list[str] = []
+    expected_by_offset: dict[int, str] = {}
+    if inherited_alignments is not None and not isinstance(inherited_alignments, Mapping):
+        errors.append("inherited_alignments must be an offset-to-script-alignment mapping.")
+    else:
+        for offset, alignment in (inherited_alignments or {}).items():
+            if (
+                not isinstance(offset, int) or isinstance(offset, bool)
+                or not 0 <= offset < len(inserted_text)
+                or alignment not in {"superscript", "subscript"}
+            ):
+                errors.append(f"Invalid inherited script alignment at inserted offset {offset!r}.")
+                continue
+            expected_by_offset[offset] = alignment
+
     script_operations = []
     for index, operation in enumerate(format_operations):
         if not isinstance(operation, dict):
             return {"passed": False, "checked": True, "errors": [f"format_operations[{index}] is malformed."]}
         properties = operation.get("properties")
         alignment = properties.get("vertAlign") if isinstance(properties, dict) else None
-        if alignment in {"superscript", "subscript"}:
+        if alignment in {"baseline", "superscript", "subscript"}:
             script_operations.append((index, operation, alignment))
-    if not script_operations:
-        return {"passed": True, "checked": False, "errors": []}
 
-    expected_by_offset: dict[int, str] = {}
-    errors: list[str] = []
+    explicit_by_offset: dict[int, str] = {}
     for index, operation, alignment in script_operations:
         token = operation.get("find")
         if not isinstance(token, str) or not token:
@@ -4564,10 +4577,27 @@ def _verify_inserted_script_scope(
         if start < 0 or inserted_text[start:start + len(token)] != token:
             errors.append(f"format_operations[{index}] scope does not select its declared script token.")
             continue
+
+        # A non-baseline script FormatChange refines the containing word:
+        # inherited Run formatting elsewhere in that word is not authorized
+        # merely because the source Run carried the same script property.
+        # Explicitly authorized sibling tokens remain independently tracked.
+        if alignment != "baseline":
+            word_start = start
+            while word_start > 0 and not inserted_text[word_start - 1].isspace():
+                word_start -= 1
+            word_end = start + len(token)
+            while word_end < len(inserted_text) and not inserted_text[word_end].isspace():
+                word_end += 1
+            for offset in range(word_start, word_end):
+                if offset not in explicit_by_offset:
+                    expected_by_offset.pop(offset, None)
+
         for offset in range(start, start + len(token)):
-            prior = expected_by_offset.get(offset)
+            prior = explicit_by_offset.get(offset)
             if prior is not None and prior != alignment:
                 errors.append(f"Conflicting script FormatChange operations overlap at inserted offset {offset}.")
+            explicit_by_offset[offset] = alignment
             expected_by_offset[offset] = alignment
 
     actual_by_offset: list[str | None] = []
@@ -4586,10 +4616,11 @@ def _verify_inserted_script_scope(
     else:
         for offset, actual in enumerate(actual_by_offset):
             expected = expected_by_offset.get(offset)
+            observed = actual or "baseline"
             if expected is not None:
-                if actual != expected:
+                if observed != expected:
                     errors.append(
-                        f"Script target at offset {offset} expected {expected}, found {actual or 'baseline'}."
+                        f"Script target at offset {offset} expected {expected}, found {observed}."
                     )
             elif actual in {"superscript", "subscript"}:
                 errors.append(
@@ -5077,25 +5108,40 @@ def verify_apply_report(
                 else:
                     native_script_format_preserved = True
                 scoped_script_operations = []
+                inherited_script_alignments = {}
                 if insert_id is not None:
+                    inherited_script_alignments = _independent_script_expectation(
+                        source_paragraphs[source_p_idx],
+                        target.get("find", ""),
+                        target.get("replace", ""),
+                        part=part,
+                        p_idx=source_p_idx,
+                        format_map=target.get("replacement_format_map"),
+                    )
                     for operation in scoped_ops:
                         properties = operation.get("properties")
                         if (
                             not isinstance(properties, dict)
-                            or properties.get("vertAlign") not in {"superscript", "subscript"}
+                            or properties.get("vertAlign") not in {"baseline", "superscript", "subscript"}
                         ):
                             continue
                         token = operation.get("find")
                         scope_find = operation.get("scope_find")
                         scope_offset = operation.get("scope_offset")
-                        if scope_find == inserted and isinstance(scope_offset, int) and not isinstance(scope_offset, bool):
-                            if inserted[scope_offset:scope_offset + len(str(token))] == token:
-                                scoped_script_operations.append(operation)
+                        if (
+                            scope_find == inserted
+                            and isinstance(scope_offset, int)
+                            and not isinstance(scope_offset, bool)
+                            and isinstance(token, str)
+                            and inserted[scope_offset:scope_offset + len(token)] == token
+                        ):
+                            scoped_script_operations.append(operation)
                 script_scope_integrity = (
                     _verify_inserted_script_scope(
                         inserted_runs,
                         inserted,
                         scoped_script_operations,
+                        inherited_alignments=inherited_script_alignments,
                     )
                     if insert_id is not None
                     else {"passed": True, "checked": False, "errors": []}
@@ -5143,9 +5189,29 @@ def verify_apply_report(
                         clean_paragraph = clean_paras[output_p_idx]
                 except (OSError, KeyError, ValueError, TypeError):
                     clean_paragraph = None
-                script_integrity = verify_script_integrity(
-                    source_paragraphs[source_p_idx], paragraph, clean_paragraph, target,
-                    authorized_format_operations=scoped_ops,
+                linked_format_only_target = (
+                    target.get("find") == target.get("replace")
+                    and isinstance(target.get("applies_to_target_index"), int)
+                    and not isinstance(target.get("applies_to_target_index"), bool)
+                )
+                script_integrity = (
+                    {
+                        "checked": False, "passed": True,
+                        "source_script_tokens": [], "preserved_tokens": [],
+                        "lost_tokens": [], "unexpected_script_tokens": [],
+                        "ambiguous_mappings": [],
+                        "affected_document": target.get("document"),
+                        "paragraph_anchor": target.get("p_idx"),
+                        "source_range": None, "output_range": None,
+                        "expected_vertAlign": None, "actual_vertAlign": None,
+                        "failure_reason": None,
+                        "delegated_to_prose_target": target.get("applies_to_target_index"),
+                    }
+                    if linked_format_only_target
+                    else verify_script_integrity(
+                        source_paragraphs[source_p_idx], paragraph, clean_paragraph, target,
+                        authorized_format_operations=scoped_ops,
+                    )
                 )
                 # Legacy hand-authored plans may place Pass-2 FormatChanges in
                 # a sibling format-only target without an explicit
@@ -5176,9 +5242,7 @@ def verify_apply_report(
                             character_ops.extend(
                                 copy.deepcopy(row) for row in sibling_ops
                                 if isinstance(row, Mapping))
-                if (target.get("find") == target.get("replace")
-                        and isinstance(target.get("applies_to_target_index"), int)
-                        and not target.get("format_operation_contract")):
+                if linked_format_only_target:
                     # A format-only target bound to a prose target audits the
                     # same characters; the prose target carries the independent
                     # character-format check. Avoid double-counting conflicting
@@ -5241,6 +5305,11 @@ def verify_apply_report(
                     result["reason"] = "; ".join(script_scope_integrity["errors"][:4])
                 elif not format_integrity["passed"]:
                     result["reason"] = "; ".join(format_integrity["errors"][:4])
+                elif not script_integrity["passed"]:
+                    result["reason"] = (
+                        script_integrity.get("failure_reason")
+                        or "Independent character-level script integrity check failed."
+                    )
                 elif not character_integrity["passed"]:
                     detail = character_integrity["violations"] or character_integrity["unverified"]
                     result["reason"] = (
