@@ -554,5 +554,70 @@ class ScriptFormatIntegrityTests(unittest.TestCase):
         self.assertEqual(self._inserted_script_offsets(), {new.index("H2O") + 1: "subscript"})
 
 
+    # 18. The insertion-scope gate must include map-derived script formatting
+    #     even when no explicit Pass-2 operation exists.
+    def test_inserted_script_scope_accepts_map_inherited_script(self):
+        text = "The ratio is 2+ in solution."
+        offset = text.index("2+")
+        paragraph = _paragraph([
+            (text[:offset], None),
+            ("2+", "superscript"),
+            (text[offset + 2:], None),
+        ])
+        result = cli._verify_inserted_script_scope(
+            paragraph.findall(".//w:r", NS),
+            text,
+            [],
+            inherited_alignments={offset: "superscript", offset + 1: "superscript"},
+        )
+        self.assertTrue(result["passed"], result)
+        self.assertTrue(result["checked"])
+
+    # 19. An explicit script operation refines its containing word: a source
+    #     Run's formatting on a sibling character must not leak through.
+    def test_inserted_script_scope_rejects_inherited_script_outside_explicit_scope(self):
+        text = "O2 remains stable."
+        paragraph = _paragraph([
+            ("O", "subscript"),
+            ("2", "subscript"),
+            (" remains stable.", None),
+        ])
+        result = cli._verify_inserted_script_scope(
+            paragraph.findall(".//w:r", NS),
+            text,
+            [{
+                "find": "2",
+                "scope_find": text,
+                "scope_offset": 1,
+                "properties": {"vertAlign": "subscript"},
+            }],
+            inherited_alignments={0: "subscript", 1: "subscript"},
+        )
+        self.assertFalse(result["passed"], result)
+        self.assertTrue(any("offset 0" in error and "Unrequested subscript" in error
+                            for error in result["errors"]))
+
+    # 20. An explicit baseline FormatChange overrides an inherited script
+    #     alignment for exactly its scoped token.
+    def test_inserted_script_scope_honors_explicit_baseline(self):
+        text = "O2 remains stable."
+        paragraph = _paragraph([
+            ("O", "subscript"),
+            ("2", None),
+            (" remains stable.", None),
+        ])
+        result = cli._verify_inserted_script_scope(
+            paragraph.findall(".//w:r", NS),
+            text,
+            [{
+                "find": "2",
+                "scope_find": text,
+                "scope_offset": 1,
+                "properties": {"vertAlign": "baseline"},
+            }],
+            inherited_alignments={0: "subscript", 1: "subscript"},
+        )
+        self.assertTrue(result["passed"], result)
+
 if __name__ == "__main__":
     unittest.main()
