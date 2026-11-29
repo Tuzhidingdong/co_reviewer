@@ -1507,6 +1507,7 @@ def validate_plan(plan: Any, require_approval: bool = True, check_approval_integ
                 if recorded_paths != expected_paths:
                     errors.append(f"{at}.verified_output_hashes must cover exactly the linked DOCX outputs.")
     errors.extend(_validate_reference_citation_transaction_coverage(plan))
+    errors.extend(_validate_reference_citation_composites(plan))
     return errors
 
 
@@ -2351,6 +2352,199 @@ def _validate_reference_citation_transaction_coverage(plan: Mapping[str, Any]) -
     return errors
 
 
+
+_REFERENCE_CITATION_COMPOSITE_FIELDS = (
+    "citation_operation_id", "prose_revision_item_id", "prose_target_index",
+    "document", "part", "source_p_idx", "source_offset", "source_docx_sha256",
+    "exact_source_find", "exact_source_replace", "citation_find", "citation_replace",
+    "citation_relative_offset", "segments",
+)
+
+
+def _reference_citation_composites(plan: Mapping[str, Any]) -> dict[tuple[Any, int], dict[str, Any]]:
+    """Index composite prose targets split around a transaction-owned citation."""
+    result: dict[tuple[Any, int], dict[str, Any]] = {}
+    for item in plan.get("revision_items", []):
+        if not isinstance(item, Mapping):
+            continue
+        for target_index, target in enumerate(item.get("targets", [])):
+            if not isinstance(target, Mapping):
+                continue
+            row = target.get("reference_citation_composite")
+            if isinstance(row, Mapping):
+                result[(item.get("id"), target_index)] = {
+                    **copy.deepcopy(dict(row)),
+                    "prose_revision_item_id": item.get("id"),
+                    "prose_target_index": target_index,
+                }
+    return result
+
+
+def _composite_segment_operation_id(composite: Mapping[str, Any], segment_index: int) -> str:
+    return "%s:%s:composite:%d" % (
+        composite.get("prose_revision_item_id"), composite.get("prose_target_index"), segment_index
+    )
+
+
+def _physical_target_views(target: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """Expand one logical target into its citation-free physical PatchOperations."""
+    composite = target.get("reference_citation_composite")
+    if not isinstance(composite, Mapping):
+        return [target]
+    result = []
+    for segment_index, segment in enumerate(composite.get("segments", [])):
+        if not isinstance(segment, Mapping):
+            continue
+        view = dict(target)
+        view["find"] = segment["find"]
+        view["replace"] = segment["replace"]
+        view["operation_id"] = _composite_segment_operation_id(composite, segment_index)
+        view["target_identity_mode"] = "legacy_p_idx_explicit"
+        if "replacement_format_map" in target or "replacement_format_map" in segment:
+            view["replacement_format_map"] = copy.deepcopy(segment.get("replacement_format_map", []))
+        view["composite_segment_role"] = segment.get("role")
+        result.append(view)
+    return result
+
+
+def _validate_reference_citation_composites(plan: Mapping[str, Any]) -> list[str]:
+    """Fail closed unless every composite is an exact, hash-bound decomposition."""
+    from co_reviewer.identity import sha256_file
+
+    errors: list[str] = []
+    composites = _reference_citation_composites(plan)
+    if not composites:
+        return errors
+    transaction = plan.get("reference_transaction")
+    if not isinstance(transaction, Mapping):
+        return ["A prose target declares reference_citation_composite but the plan has no reference_transaction metadata."]
+    expectations = {
+        row.get("operation_id"): row
+        for row in transaction.get("updated_mention_expectations", [])
+        if isinstance(row, Mapping)
+    }
+    documents = transaction.get("documents", {})
+    seen_operations: dict[Any, tuple[Any, int]] = {}
+    for key, row in composites.items():
+        label = "composite[%s]" % (key,)
+        missing = [name for name in _REFERENCE_CITATION_COMPOSITE_FIELDS if name not in row]
+        if missing:
+            errors.append("%s is missing fields: %s" % (label, ", ".join(missing)))
+            continue
+        item, target_index = key
+        target = None
+        for candidate in plan.get("revision_items", []):
+            if isinstance(candidate, Mapping) and candidate.get("id") == item:
+                targets = candidate.get("targets", [])
+                if isinstance(targets, list) and 0 <= target_index < len(targets):
+                    target = targets[target_index]
+                break
+        if not isinstance(target, Mapping):
+            errors.append("%s points to a missing revision target." % label)
+            continue
+        if target.get("reference_citation_delegations") or target.get("reference_citation_transaction_coverage"):
+            errors.append("%s cannot be combined with delegation or coverage on one prose target." % label)
+        operation_id = row["citation_operation_id"]
+        expectation = expectations.get(operation_id)
+        if not isinstance(expectation, Mapping):
+            errors.append("%s cites operation %r which is not in the transaction expectations." % (label, operation_id))
+            continue
+        if operation_id in seen_operations:
+            errors.append("%s reuses citation operation %r already owned by %s." % (
+                label, operation_id, seen_operations[operation_id]))
+        else:
+            seen_operations[operation_id] = key
+        for field, expectation_field in (
+            ("document", "document"), ("part", "part"),
+            ("source_p_idx", "source_p_idx"), ("source_offset", "source_offset"),
+            ("citation_find", "find_text"), ("citation_replace", "replace_text"),
+        ):
+            if row[field] != expectation.get(expectation_field):
+                errors.append("%s.%s does not match the graph-bound transaction expectation." % (label, field))
+        if row["prose_revision_item_id"] != item or row["prose_target_index"] != target_index:
+            errors.append("%s prose coordinates do not match its owning target." % label)
+        if (row["exact_source_find"] != target.get("find")
+                or row["exact_source_replace"] != target.get("replace")):
+            errors.append("%s does not bind the exact logical prose find/replace." % label)
+        document = documents.get(row["document"]) if isinstance(documents, Mapping) else None
+        if not isinstance(document, Mapping):
+            errors.append("%s has no source document record." % label)
+            continue
+        source_path = Path(target.get("input_file", "")).expanduser()
+        try:
+            actual_sha = sha256_file(source_path)
+        except (OSError, TypeError, ValueError):
+            actual_sha = None
+        if (row["source_docx_sha256"] != document.get("source_sha256")
+                or actual_sha != document.get("source_sha256")):
+            errors.append("%s source DOCX SHA-256 is stale or does not match the transaction record." % label)
+            continue
+        find, replace = row["exact_source_find"], row["exact_source_replace"]
+        token, token_new = row["citation_find"], row["citation_replace"]
+        relative = row["citation_relative_offset"]
+        if (not isinstance(relative, int) or relative < 0
+                or relative + len(token) > len(find)
+                or find[relative:relative + len(token)] != token
+                or not isinstance(row["source_offset"], int)):
+            errors.append("%s citation relative offset is not an exact source slice." % label)
+        segments = row["segments"]
+        if not isinstance(segments, list) or len(segments) != 2:
+            errors.append("%s must declare exactly two citation-free prose segments." % label)
+            continue
+        before, after = segments
+        if not isinstance(before, Mapping) or not isinstance(after, Mapping):
+            errors.append("%s has a malformed segment." % label)
+            continue
+        if (before.get("role") != "before_citation" or after.get("role") != "after_citation"):
+            errors.append("%s segment roles are invalid." % label)
+        if (before.get("find", "") + token + after.get("find", "") != find
+                or before.get("replace", "") + token_new + after.get("replace", "") != replace):
+            errors.append("%s segments do not reconstruct the exact logical prose find/replace." % label)
+            continue
+        if not all(isinstance(segment.get("find"), str) and segment["find"]
+                   and isinstance(segment.get("replace"), str) and segment["replace"]
+                   for segment in (before, after)):
+            errors.append("%s has an empty prose segment." % label)
+            continue
+        new_relative = replace.find(token_new)
+        if new_relative < 0 or replace.count(token_new) != 1 or replace.count(token) != 0:
+            errors.append("%s replacement citation is not unique." % label)
+        for segment, absolute_source_start in (
+            (before, 0), (after, relative + len(token))
+        ):
+            seg_label = "%s[%s]" % (label, segment.get("role"))
+            if segment.get("source_offset_start") != absolute_source_start:
+                errors.append("%s source_offset_start is inconsistent." % seg_label)
+            source_slice = find[absolute_source_start:absolute_source_start + len(segment["find"])]
+            if source_slice != segment["find"]:
+                errors.append("%s find is not an exact source slice." % seg_label)
+            mapped = segment.get("replacement_format_map", [])
+            if not isinstance(mapped, list):
+                errors.append("%s format map must be an array." % seg_label)
+                continue
+            position = 0
+            for mapped_row in mapped:
+                if not isinstance(mapped_row, Mapping):
+                    errors.append("%s has a malformed format-map row." % seg_label)
+                    continue
+                start, end, source_offset = (
+                    mapped_row.get("replacement_start"), mapped_row.get("replacement_end"),
+                    mapped_row.get("source_offset"),
+                )
+                if any(not isinstance(value, int) or isinstance(value, bool)
+                       for value in (start, end, source_offset)):
+                    errors.append("%s has non-integer format-map offsets." % seg_label)
+                    continue
+                if (start != position or end <= start or end > len(segment["replace"])
+                        or not 0 <= source_offset < len(segment["find"])):
+                    errors.append("%s format map is not contiguous and citation-free." % seg_label)
+                    break
+                position = end
+            if position != len(segment["replace"]):
+                errors.append("%s format map does not cover the whole segment." % seg_label)
+    return errors
+
+
 def _schedule_plan_item_dependencies(
     items: list[dict[str, Any]],
     delegated_operation_ids: set[str] | None = None,
@@ -2603,7 +2797,7 @@ def preflight_plan(plan: dict[str, Any], author: str = "Co_Reviewer Preflight") 
                     "status": "delegated_to_reference_transaction",
                     "covered_by_operation_id": coverage["citation_operation_id"],
                     "document": target["document"],
-                    "part": target.get("part", "word/document.xml"),
+                    "part": physical.get("part", "word/document.xml"),
                     "p_idx": target.get("p_idx"),
                 })
                 continue
@@ -2616,59 +2810,61 @@ def preflight_plan(plan: dict[str, Any], author: str = "Co_Reviewer Preflight") 
                     "delegated_to_revision_item_id": delegation["prose_revision_item_id"],
                     "delegated_to_target_index": delegation["prose_target_index"],
                     "document": target["document"],
-                    "part": target.get("part", "word/document.xml"),
+                    "part": physical.get("part", "word/document.xml"),
                     "p_idx": target.get("p_idx"),
                 })
                 continue
-            edit = {
-                "find": target["find"], "replace": target["replace"],
-                "action": target.get("action", "replace"),
-                "anchor_text": target.get("anchor_text"),
-                "position": target.get("position"),
-                "inserted_text": target.get("inserted_text"),
-                "inserted_format_map": copy.deepcopy(target.get("inserted_format_map")),
-                "part": target.get("part", "word/document.xml"),
-                "revision_item_id": item["id"], "reviewer": item["reviewer"],
-                "target_id": target.get("target_id", f"{item['id']}:{target_index}"),
-                "supersedes_target_ids": list(target.get("supersedes_target_ids", [])),
-                "repair_class": target.get("repair_class"),
-                "document": target["document"], "location": target.get("location", ""),
-                "operation_id": target.get("operation_id"),
-                "source_comment_ids": list(target.get("source_comment_ids", [])),
-                "instruction_requirement_ids": list(target.get("instruction_requirement_ids", [])),
-                "author_decision_ref": target.get("author_decision_ref"),
-                "authorized_change": target.get("authorized_change"),
-                "protected_spans": list(target.get("protected_spans", [])),
-                "replacement_format_map": list(target.get("replacement_format_map", []))
-                    if target.get("replacement_format_map") is not None else None,
-                "allow_format_flatten": bool(target.get("allow_format_flatten", False)),
-                "auto_inherit_format_map": bool(target.get("auto_inherit_format_map", False)),
-                "two_pass": bool(target.get("two_pass", False)),
-                "allow_two_pass_overlap": bool(target.get("allow_two_pass_overlap", False)),
-                "revision_scoped_format_change": bool(target.get("revision_scoped_format_change", False)),
-                "format_authorization": target.get("format_authorization"),
-                "format_operations": list(target.get("format_operations", [])),
-                "target_ref": target.get("target_ref"),
-                "target_identity_mode": target.get("target_identity_mode"),
-                "source_sha256": target.get("source_sha256") or _cached_sha256(target["input_file"], source_hash_cache),
-            }
-            scoped_ops = _scoped_format_operations(plan, item["id"], target_index, target)
-            if scoped_ops:
-                edit["verification_format_operations"] = scoped_ops
+            physical_views = _physical_target_views(target)
+            for physical in physical_views:
+                edit = {
+                    "find": physical["find"], "replace": physical["replace"],
+                    "action": physical.get("action", "replace"),
+                    "anchor_text": physical.get("anchor_text"),
+                    "position": physical.get("position"),
+                    "inserted_text": physical.get("inserted_text"),
+                    "inserted_format_map": copy.deepcopy(physical.get("inserted_format_map")),
+                    "part": physical.get("part", "word/document.xml"),
+                    "revision_item_id": item["id"], "reviewer": item["reviewer"],
+                    "target_id": target.get("target_id", f"{item['id']}:{target_index}"),
+                    "supersedes_target_ids": list(target.get("supersedes_target_ids", [])),
+                    "repair_class": target.get("repair_class"),
+                    "document": physical["document"], "location": physical.get("location", ""),
+                    "operation_id": physical.get("operation_id"),
+                    "source_comment_ids": list(physical.get("source_comment_ids", [])),
+                    "instruction_requirement_ids": list(physical.get("instruction_requirement_ids", [])),
+                    "author_decision_ref": physical.get("author_decision_ref"),
+                    "authorized_change": physical.get("authorized_change"),
+                    "protected_spans": list(physical.get("protected_spans", [])),
+                    "replacement_format_map": list(physical.get("replacement_format_map", []))
+                    if physical.get("replacement_format_map") is not None else None,
+                    "allow_format_flatten": bool(physical.get("allow_format_flatten", False)),
+                    "auto_inherit_format_map": bool(physical.get("auto_inherit_format_map", False)),
+                    "two_pass": bool(physical.get("two_pass", False)),
+                    "allow_two_pass_overlap": bool(physical.get("allow_two_pass_overlap", False)),
+                    "revision_scoped_format_change": bool(physical.get("revision_scoped_format_change", False)),
+                    "format_authorization": physical.get("format_authorization"),
+                    "format_operations": list(physical.get("format_operations", [])),
+                    "target_ref": physical.get("target_ref"),
+                    "target_identity_mode": physical.get("target_identity_mode"),
+                    "source_sha256": physical.get("source_sha256") or _cached_sha256(physical["input_file"], source_hash_cache),
+                }
+                scoped_ops = _scoped_format_operations(plan, item["id"], target_index, physical)
+                if scoped_ops:
+                    edit["verification_format_operations"] = scoped_ops
             # Explicit authorizations on linked format targets must reach the
             # text target that consumes replacement_format_map. Compute them
             # from the immutable Plan at runtime; never mutate the Plan.
             edit["authorized_ranges"] = authorized_ranges_from_format_operations(
-                scoped_ops, str(target.get("replace", ""))
+                scoped_ops, str(physical.get("replace", ""))
             )
             scoped_alignments = _scoped_script_alignments(
-                scoped_ops, replacement=str(target.get("replace", ""))
+                scoped_ops, replacement=str(physical.get("replace", ""))
             )
             if scoped_alignments:
-                edit["script_alignments"] = scoped_alignments
-            if "p_idx" in target:
-                edit["p_idx"] = target["p_idx"]
-            grouped[(target["input_file"], target["output_file"])].append(edit)
+                    edit["script_alignments"] = scoped_alignments
+                if "p_idx" in physical:
+                    edit["p_idx"] = physical["p_idx"]
+                grouped[(physical["input_file"], physical["output_file"])].append(edit)
 
     outputs = [_canonical_artifact_path(out) for _, out in grouped]
     inputs = [_canonical_artifact_path(inp) for inp, _ in grouped]
