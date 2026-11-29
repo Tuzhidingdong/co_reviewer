@@ -2784,6 +2784,8 @@ def preflight_plan(plan: dict[str, Any], author: str = "Co_Reviewer Preflight") 
     grouped = defaultdict(list)
     target_refs = []
     delegated_targets = []
+    composite_targets = []
+    composite_extra = 0
     source_hash_cache: dict[str, str] = {}
     for item in eligible_items:
         for target_index, target in enumerate(item["targets"]):
@@ -2797,7 +2799,7 @@ def preflight_plan(plan: dict[str, Any], author: str = "Co_Reviewer Preflight") 
                     "status": "delegated_to_reference_transaction",
                     "covered_by_operation_id": coverage["citation_operation_id"],
                     "document": target["document"],
-                    "part": physical.get("part", "word/document.xml"),
+                    "part": target.get("part", "word/document.xml"),
                     "p_idx": target.get("p_idx"),
                 })
                 continue
@@ -2810,11 +2812,22 @@ def preflight_plan(plan: dict[str, Any], author: str = "Co_Reviewer Preflight") 
                     "delegated_to_revision_item_id": delegation["prose_revision_item_id"],
                     "delegated_to_target_index": delegation["prose_target_index"],
                     "document": target["document"],
-                    "part": physical.get("part", "word/document.xml"),
+                    "part": target.get("part", "word/document.xml"),
                     "p_idx": target.get("p_idx"),
                 })
                 continue
             physical_views = _physical_target_views(target)
+            if len(physical_views) > 1:
+                composite = target["reference_citation_composite"]
+                composite_targets.append({
+                    "revision_item_id": item["id"], "target_index": target_index,
+                    "status": "composite_segments",
+                    "citation_operation_id": composite["citation_operation_id"],
+                    "physical_operation_ids": [
+                        physical.get("operation_id") for physical in physical_views
+                    ],
+                })
+                composite_extra += len(physical_views) - 1
             for physical in physical_views:
                 edit = {
                     "find": physical["find"], "replace": physical["replace"],
@@ -2836,7 +2849,7 @@ def preflight_plan(plan: dict[str, Any], author: str = "Co_Reviewer Preflight") 
                     "authorized_change": physical.get("authorized_change"),
                     "protected_spans": list(physical.get("protected_spans", [])),
                     "replacement_format_map": list(physical.get("replacement_format_map", []))
-                    if physical.get("replacement_format_map") is not None else None,
+                        if physical.get("replacement_format_map") is not None else None,
                     "allow_format_flatten": bool(physical.get("allow_format_flatten", False)),
                     "auto_inherit_format_map": bool(physical.get("auto_inherit_format_map", False)),
                     "two_pass": bool(physical.get("two_pass", False)),
@@ -2851,16 +2864,13 @@ def preflight_plan(plan: dict[str, Any], author: str = "Co_Reviewer Preflight") 
                 scoped_ops = _scoped_format_operations(plan, item["id"], target_index, physical)
                 if scoped_ops:
                     edit["verification_format_operations"] = scoped_ops
-            # Explicit authorizations on linked format targets must reach the
-            # text target that consumes replacement_format_map. Compute them
-            # from the immutable Plan at runtime; never mutate the Plan.
-            edit["authorized_ranges"] = authorized_ranges_from_format_operations(
-                scoped_ops, str(physical.get("replace", ""))
-            )
-            scoped_alignments = _scoped_script_alignments(
-                scoped_ops, replacement=str(physical.get("replace", ""))
-            )
-            if scoped_alignments:
+                edit["authorized_ranges"] = authorized_ranges_from_format_operations(
+                    scoped_ops, str(physical.get("replace", ""))
+                )
+                scoped_alignments = _scoped_script_alignments(
+                    scoped_ops, replacement=str(physical.get("replace", ""))
+                )
+                if scoped_alignments:
                     edit["script_alignments"] = scoped_alignments
                 if "p_idx" in physical:
                     edit["p_idx"] = physical["p_idx"]
@@ -2947,6 +2957,9 @@ def preflight_plan(plan: dict[str, Any], author: str = "Co_Reviewer Preflight") 
             if not isinstance(operation_id, str) or not operation_id.strip():
                 # P0 plans remain executable but are not eligible for typed
                 # ResponseUnit automatic location mapping.
+                continue
+            if ":composite:" in operation_id:
+                # Composite segments map to their single logical Plan target.
                 continue
             if operation_id not in targets_by_operation:
                 raise ValueError(f"Prepared target has unknown operation_id {operation_id!r}.")
@@ -3061,7 +3074,7 @@ def preflight_plan(plan: dict[str, Any], author: str = "Co_Reviewer Preflight") 
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "passed": True,
         "targets_total": len(target_refs),
-        "targets_preflighted": len(results) + len(delegated_targets),
+        "targets_preflighted": len(results) + len(delegated_targets) - composite_extra,
         "targets_executed_preflight": len(results),
         "targets_delegated": len(delegated_targets),
         "delegated_targets": delegated_targets,
@@ -3072,6 +3085,7 @@ def preflight_plan(plan: dict[str, Any], author: str = "Co_Reviewer Preflight") 
              "covered_by_operation_id": row["citation_operation_id"]}
             for key, row in sorted(covered_prose_targets.items(), key=lambda pair: str(pair[0]))
         ],
+        "composite_targets": composite_targets,
         "source_files": [
             {"input_file": path, "sha256": source_hashes_after[key]}
             for key, path in source_paths.items()
