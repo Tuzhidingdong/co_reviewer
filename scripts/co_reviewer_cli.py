@@ -2434,8 +2434,8 @@ def _validate_reference_citation_transaction_coverage(plan: Mapping[str, Any]) -
         if not isinstance(document, Mapping):
             errors.append("%s has no source document record." % label)
             continue
-        source_path = Path(target.get("input_file", "")).expanduser()
         try:
+            source_path = Path(target.get("input_file", "")).expanduser()
             actual_sha = sha256_file(source_path)
         except (OSError, TypeError, ValueError):
             actual_sha = None
@@ -2579,6 +2579,15 @@ def _validate_reference_citation_composites(plan: Mapping[str, Any]) -> list[str
         ):
             errors.append("%s cannot be combined with delegation, coverage or legacy normalization on one prose target." % label)
         operation_id = row["citation_operation_id"]
+        string_fields = (
+            "citation_operation_id", "document", "part", "citation_find",
+            "citation_replace", "source_docx_sha256", "exact_source_find",
+            "exact_source_replace", "prose_revision_item_id",
+        )
+        if any(not isinstance(row.get(field), str) or not row.get(field).strip()
+               for field in string_fields):
+            errors.append("%s contains an empty or non-string required text field." % label)
+            continue
         delegated_ids = set(_reference_citation_delegations(plan))
         covered_ids = {
             coverage.get("citation_operation_id")
@@ -2624,6 +2633,9 @@ def _validate_reference_citation_composites(plan: Mapping[str, Any]) -> list[str
         find, replace = row["exact_source_find"], row["exact_source_replace"]
         token, token_new = row["citation_find"], row["citation_replace"]
         relative = row["citation_relative_offset"]
+        if not all(isinstance(value, str) and value for value in (find, replace, token, token_new)):
+            errors.append("%s exact find/replace and citation token values must be non-empty strings." % label)
+            continue
         integer_fields = ("prose_target_index", "source_p_idx", "source_offset", "citation_relative_offset")
         if any(
             not isinstance(row.get(field), int) or isinstance(row.get(field), bool)
@@ -2648,6 +2660,12 @@ def _validate_reference_citation_composites(plan: Mapping[str, Any]) -> list[str
         if not isinstance(before, Mapping) or not isinstance(after, Mapping):
             errors.append("%s has a malformed segment." % label)
             continue
+        if not all(
+            isinstance(segment.get(field), str) and segment.get(field)
+            for segment in (before, after) for field in ("find", "replace")
+        ):
+            errors.append("%s segments must have non-empty string find/replace values." % label)
+            continue
         if (before.get("role") != "before_citation" or after.get("role") != "after_citation"):
             errors.append("%s segment roles are invalid." % label)
         if (before.get("find", "") + token + after.get("find", "") != find
@@ -2666,7 +2684,11 @@ def _validate_reference_citation_composites(plan: Mapping[str, Any]) -> list[str
             (before, 0), (after, relative + len(token))
         ):
             seg_label = "%s[%s]" % (label, segment.get("role"))
-            if segment.get("source_offset_start") != absolute_source_start:
+            segment_start = segment.get("source_offset_start")
+            if (
+                not isinstance(segment_start, int) or isinstance(segment_start, bool)
+                or segment_start != absolute_source_start
+            ):
                 errors.append("%s source_offset_start is inconsistent." % seg_label)
             source_slice = find[absolute_source_start:absolute_source_start + len(segment["find"])]
             if source_slice != segment["find"]:
