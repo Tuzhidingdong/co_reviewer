@@ -15,7 +15,7 @@ from lxml import etree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import co_reviewer_cli as cli
-from co_reviewer.document_engine import NS
+from co_reviewer.document_engine import NS, validate_replacement_format_map_in_paragraph
 from co_reviewer.plan_compiler import compute_token_authorizations
 from test_format_preservation import make_styled_docx, q
 
@@ -498,6 +498,37 @@ class ScriptFormatIntegrityTests(unittest.TestCase):
         self.assertTrue(checks["format_integrity"]["passed"], checks["format_integrity"])
         self.assertTrue(checks["script_integrity"]["passed"], checks["script_integrity"])
         self.assertEqual(self._inserted_script_offsets(), {output_script_offset: "subscript"})
+
+    # 17. A structurally valid map must not redirect a preserved script
+    #     character to a different source Run.
+    def test_map_rejects_script_character_mapped_to_different_source_run(self):
+        old = "H2O remains stable."
+        new = "The revised H2O complex remains stable today."
+        source_para = _paragraph([
+            ("H", None),
+            ("2", "subscript"),
+            ("O remains stable.", None),
+        ])
+        wrong_map = [{
+            "replacement_start": 0,
+            "replacement_end": len(new),
+            "source_offset": 0,
+        }]
+        with self.assertRaisesRegex(
+            ValueError, "REPLACEMENT_FORMAT_MAP_SCRIPT_SOURCE_RUN_MISMATCH"
+        ):
+            validate_replacement_format_map_in_paragraph(
+                source_para, old, new, wrong_map,
+            )
+
+        correct_map = [{
+            "replacement_start": 0,
+            "replacement_end": len(new),
+            "source_offset": old.index("2"),
+        }]
+        validate_replacement_format_map_in_paragraph(
+            source_para, old, new, correct_map,
+        )
 
     # 16. A long mapped segment anchored to a short script Run restores only
     #     the exact matched token, not the entire replacement sentence.

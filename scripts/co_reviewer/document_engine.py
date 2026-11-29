@@ -603,6 +603,27 @@ def reliable_replacement_flags(
     return expected, uncertain
 
 
+def _replacement_source_output_pairs(old: str, replacement: str) -> list[tuple[int, int]]:
+    """Return one-to-one source/output pairs from equal or replace opcodes.
+
+    This mirrors the character pairing used by mapped_script_alignments(),
+    excluding its single-character insertion fallback because an inserted
+    character has no exact source-character correspondence.
+    """
+    normalize = lambda value: value.replace("\u2212", "-")
+    matcher = difflib.SequenceMatcher(
+        None, normalize(old), normalize(replacement), autojunk=False,
+    )
+    pairs: list[tuple[int, int]] = []
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag in {"equal", "replace"}:
+            pairs.extend(
+                (i1 + offset, j1 + offset)
+                for offset in range(min(i2 - i1, j2 - j1))
+            )
+    return pairs
+
+
 def validate_replacement_format_map(
     spans: list[tuple[int, int, ET.Element, str]],
     *,
@@ -629,6 +650,8 @@ def validate_replacement_format_map(
     # The source text is reconstructed from the selected span range so that
     # callers cannot pass a different anchor than the one used for mapping.
     old_chars: list[str] = []
+    source_runs: list[ET.Element] = []
+    source_script_alignments: dict[int, str] = {}
     for index in range(source_length):
         position = match_start + index
         record = next(
@@ -636,10 +659,25 @@ def validate_replacement_format_map(
         )
         if record is None:
             raise ValueError("REPLACEMENT_FORMAT_SOURCE_UNRESOLVED")
-        old_chars.append(record[3][position - record[0]])
+        run_text = record[3]
+        character = run_text[position - record[0]]
+        old_chars.append(character)
+        source_runs.append(record[2])
+        rpr = record[2].find("w:rPr", NS)
+        vertical = rpr.find("w:vertAlign", NS) if rpr is not None else None
+        alignment = vertical.get(qn("val")) if vertical is not None else None
+        if (
+            alignment in {"superscript", "subscript"}
+            and not any(ch.isspace() for ch in run_text)
+            and not character.isspace()
+        ):
+            source_script_alignments[index] = alignment
     old = "".join(old_chars)
     expected, _uncertain = reliable_replacement_flags(old, replacement, match_start, spans)
     authorized_by_char: list[set[str]] = [set() for _ in replacement]
+    explicit_script_by_char: list[bool] = [False for _ in replacement]
+    selected_runs: list[ET.Element | None] = [None for _ in replacement]
+    selected_source_offsets: list[int | None] = [None for _ in replacement]
     for row in authorized_ranges or []:
         if not isinstance(row, Mapping):
             continue
@@ -657,10 +695,13 @@ def validate_replacement_format_map(
             flags.add("i")
         if props.get("iCs"):
             flags.add("iCs")
-        if not flags:
+        script_override = props.get("vertAlign") in {"baseline", "superscript", "subscript"}
+        if not flags and not script_override:
             continue
         for index in range(max(0, start), min(end, len(replacement))):
             authorized_by_char[index].update(flags)
+            if script_override:
+                explicit_script_by_char[index] = True
     cursor = 0
     for index, segment in enumerate(format_map):
         if not isinstance(segment, dict):
@@ -681,6 +722,9 @@ def validate_replacement_format_map(
         if source_record is None:
             raise ValueError("replacement_format_map source_offset does not resolve to an ordinary Run.")
         source_run, source_text = source_record[2], source_record[3]
+        for output_offset in range(start, end):
+            selected_runs[output_offset] = source_run
+            selected_source_offsets[output_offset] = source_offset
         inherited = _applicable_format_flags(source_run, source_text)
         # A single source Run formats every character of the segment. Its
         # flags are therefore authorized only when *every* character in the
@@ -726,6 +770,21 @@ def validate_replacement_format_map(
         cursor = end
     if cursor != len(replacement):
         raise ValueError("replacement_format_map must cover every replacement character.")
+
+    # A mapped script character must keep its exact source-Run provenance.
+    # Scoped Pass-2 vertAlign operations are explicit overrides and therefore
+    # do not rely on map-based inheritance for the covered output characters.
+    for source_offset, output_offset in _replacement_source_output_pairs(old, replacement):
+        alignment = source_script_alignments.get(source_offset)
+        if alignment is None or explicit_script_by_char[output_offset]:
+            continue
+        if selected_runs[output_offset] is not source_runs[source_offset]:
+            raise ValueError(
+                "REPLACEMENT_FORMAT_MAP_SCRIPT_SOURCE_RUN_MISMATCH: "
+                f"replacement offset {output_offset} aligns to source offset "
+                f"{source_offset} ({alignment}), but the segment selects source "
+                f"offset {selected_source_offsets[output_offset]} from a different Run."
+            )
 
 
 def authorized_ranges_from_format_operations(
