@@ -1872,15 +1872,15 @@ class ReferenceTransactionTests(unittest.TestCase):
         import co_reviewer_cli as cli
 
         find = find or "The old claim [35] needs review."
-        replace = replace or "The new claim [37] requires careful review."
+        replace = replace or "The new claim [37] takes review."
         format_map = format_map if format_map is not None else [
             # The citation number (replacement offsets 15–17) is owned solely
-            # by the Reference Transaction. The prose maps deliberately stop
-            # before it and resume at the closing bracket.
+            # by the Reference Transaction. Map the citation-free fragments
+            # onto their matching source Runs: plain, italic "takes", plain.
             {"replacement_start": 0, "replacement_end": 15, "source_offset": 0},
             {"replacement_start": 17, "replacement_end": 19, "source_offset": 17},
-            {"replacement_start": 19, "replacement_end": 27, "source_offset": 19},
-            {"replacement_start": 27, "replacement_end": len(replace), "source_offset": 24},
+            {"replacement_start": 19, "replacement_end": 24, "source_offset": 19},
+            {"replacement_start": 24, "replacement_end": len(replace), "source_offset": 24},
         ]
         transaction_plan = compile_reference_transaction(case["spec"], case["graph"])
         ordinary = compile_revision_plan({
@@ -1963,7 +1963,7 @@ class ReferenceTransactionTests(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(payload), "r") as archive:
             root = parse_xml(archive.read("word/document.xml"))
         paragraphs = root.findall(".//w:body//w:p", NS)
-        self.assertEqual(visible_text(paragraphs[0]), "The new claim [37] requires careful review.")
+        self.assertEqual(visible_text(paragraphs[0]), "The new claim [37] takes review.")
 
         output_graph = build_package_reference_graph({
             "Manuscript": extract_docx_reference_segments(case["output"]),
