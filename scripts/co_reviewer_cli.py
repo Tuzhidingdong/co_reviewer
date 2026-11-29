@@ -1813,23 +1813,6 @@ def _normalize_prose_targets_around_reference_citations(plan: dict[str, Any]) ->
                         # offset resolves to the real source Run containing the
                         # complete bracketed source citation. All other mixed-format,
                         # two-pass or ambiguous cases stay fail-closed.
-                        if not _mixed_format_citation_segment_is_exact(
-                            target,
-                            old_find=old_find,
-                            old_replace=old_replace,
-                            old_at=old_token_at,
-                            new_at=new_token_at,
-                            token=token,
-                            token_new=token_new,
-                            find_start=find_start,
-                            find_end=find_end,
-                        ):
-                            raise ValueError(
-                                "REFERENCE_CITATION_DELEGATION_FORMAT_SCOPE_BLOCKED: mixed-format/two-pass prose target "
-                                f"{item.get('id')} cannot own a reference citation update without an exact "
-                                "independent citation format segment and a graph-bound source Run."
-                            )
-                        # Fall through to the standard delegation branch below:
                         # If the citation is embedded in a mixed-format prose rewrite,
                         # split the logical target into two citation-free physical edits.
                         # The transaction remains the only writer of the citation token.
@@ -1906,6 +1889,23 @@ def _normalize_prose_targets_around_reference_citations(plan: dict[str, Any]) ->
                             continue
                         # For any non-projectable mixed format/two-pass case, retain
                         # the strict, exact-citation-segment gate below.
+                        if not _mixed_format_citation_segment_is_exact(
+                            target,
+                            old_find=old_find,
+                            old_replace=old_replace,
+                            old_at=old_token_at,
+                            new_at=new_token_at,
+                            token=token,
+                            token_new=token_new,
+                            find_start=find_start,
+                            find_end=find_end,
+                        ):
+                            raise ValueError(
+                                "REFERENCE_CITATION_DELEGATION_FORMAT_SCOPE_BLOCKED: mixed-format/two-pass prose target "
+                                f"{item.get('id')} cannot own a reference citation update without an exact "
+                                "independent citation format segment and a graph-bound source Run."
+                            )
+                        # Fall through to the standard delegation branch below:
                         # the prose PatchOperation is the only text writer and the
                         # Reference Transaction operation remains a logical,
                         # separately verified transaction expectation.
@@ -2460,13 +2460,9 @@ def _project_reference_citation_format_map(
         if any(not isinstance(value, int) or isinstance(value, bool)
                for value in (start, end, source_offset)):
             raise ValueError("REFERENCE_CITATION_COMPOSITE_FORMAT_MAP_INVALID: offsets must be integers.")
-        if start < 0 or end <= start or end > replacement_end:
+        if start < 0 or end <= start:
             raise ValueError("REFERENCE_CITATION_COMPOSITE_FORMAT_MAP_INVALID: replacement offsets are invalid.")
         if start < replacement_start or end > replacement_end:
-            if start < replacement_end and end > replacement_start:
-                raise ValueError(
-                    "REFERENCE_CITATION_COMPOSITE_FORMAT_MAP_UNPROJECTABLE: the citation boundary splits a mapped segment."
-                )
             continue
         if not source_start <= source_offset < source_end:
             raise ValueError(
