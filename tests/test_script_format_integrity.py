@@ -484,7 +484,8 @@ class ScriptFormatIntegrityTests(unittest.TestCase):
             ]),
             old, new, part="word/document.xml", p_idx=0, format_map=format_map,
         )
-        self.assertEqual(expected, {output_script_offset: "subscript"})
+        self.assertEqual(expected, {})
+        self.assertNotIn(output_script_offset, expected)
         self.assertNotIn(new.index("20"), expected)
 
         plan = self._plan(
@@ -497,6 +498,30 @@ class ScriptFormatIntegrityTests(unittest.TestCase):
         self.assertTrue(checks["format_integrity"]["passed"], checks["format_integrity"])
         self.assertTrue(checks["script_integrity"]["passed"], checks["script_integrity"])
         self.assertEqual(self._inserted_script_offsets(), {output_script_offset: "subscript"})
+
+    # 16. A long mapped segment anchored to a short script Run restores only
+    #     the exact matched token, not the entire replacement sentence.
+    def test_long_mapped_segment_restores_only_source_script_token(self):
+        old = "H2O remains stable."
+        new = "The revised H2O complex remains stable today."
+        source_script_offset = old.index("2")
+        make_styled_docx(self.input, [[
+            ("H", {}),
+            ("2", {"vertAlign": "subscript"}),
+            ("O remains stable.", {}),
+        ]])
+        plan = self._plan(old, new, [{
+            "replacement_start": 0,
+            "replacement_end": len(new),
+            "source_offset": source_script_offset,
+        }])
+        verification = self._apply_and_verify(plan)
+        self.assertTrue(verification["passed"], verification)
+        checks = verification["results"][0]["checks"]
+        self.assertTrue(checks["script_integrity"]["passed"], checks["script_integrity"])
+        self.assertTrue(checks["format_integrity"]["passed"], checks["format_integrity"])
+        self.assertEqual(self._inserted_script_offsets(), {new.index("H2O") + 1: "subscript"})
+
 
 if __name__ == "__main__":
     unittest.main()

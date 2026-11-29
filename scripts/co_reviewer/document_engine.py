@@ -920,6 +920,99 @@ def _source_script_tokens(
     return tokens
 
 
+def mapped_script_alignments(
+    spans: list[tuple[int, int, ET.Element, str]],
+    *,
+    match_start: int,
+    source_length: int,
+    replacement: str,
+    format_map: list[dict[str, Any]] | None = None,
+) -> dict[int, str]:
+    """Align native script tokens, constrained by each mapped segment's source Run.
+
+    Text positions are aligned across the complete source/replacement strings.
+    When a format map is present, a source script token is inherited only by
+    replacement characters whose mapped segment selects that same source Run.
+    This keeps Run provenance separate from character alignment.
+    """
+    if source_length <= 0 or not replacement:
+        return {}
+    old_chars: list[str] = []
+    source_runs: list[ET.Element] = []
+    source_alignments: dict[int, str] = {}
+    for index in range(source_length):
+        absolute = match_start + index
+        record = next(
+            (row for row in spans if row[0] <= absolute < row[1]), None
+        )
+        if record is None:
+            raise ValueError(
+                "MAPPED_SCRIPT_SOURCE_UNRESOLVED: source character %d has no ordinary Run" % index
+            )
+        run_start, _run_end, run, run_text = record
+        character = run_text[absolute - run_start]
+        old_chars.append(character)
+        source_runs.append(run)
+        rpr = run.find("w:rPr", NS)
+        vertical = rpr.find("w:vertAlign", NS) if rpr is not None else None
+        alignment = vertical.get(qn("val")) if vertical is not None else None
+        if (
+            alignment in {"superscript", "subscript"}
+            and not any(ch.isspace() for ch in run_text)
+            and not character.isspace()
+        ):
+            source_alignments[index] = alignment
+
+    selected_runs: list[ET.Element | None] | None = None
+    if isinstance(format_map, list) and format_map:
+        selected_runs = [None] * len(replacement)
+        for segment in format_map:
+            if not isinstance(segment, Mapping):
+                continue
+            start = segment.get("replacement_start")
+            end = segment.get("replacement_end")
+            source_offset = segment.get("source_offset")
+            if (
+                not isinstance(start, int) or isinstance(start, bool)
+                or not isinstance(end, int) or isinstance(end, bool)
+                or not isinstance(source_offset, int) or isinstance(source_offset, bool)
+                or start < 0 or end <= start or end > len(replacement)
+                or source_offset < 0 or source_offset >= source_length
+            ):
+                continue
+            anchor_run = source_runs[source_offset]
+            for output_offset in range(start, end):
+                selected_runs[output_offset] = anchor_run
+
+    old = "".join(old_chars)
+    normalize = lambda value: value.replace("\u2212", "-")
+    result: dict[int, str] = {}
+    matcher = difflib.SequenceMatcher(
+        None, normalize(old), normalize(replacement), autojunk=False,
+    )
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        aligned: list[tuple[int, int]] = []
+        if tag in {"equal", "replace"}:
+            aligned = [
+                (i1 + offset, j1 + offset)
+                for offset in range(min(i2 - i1, j2 - j1))
+            ]
+        elif tag == "insert" and j2 - j1 == 1:
+            anchor = i1 - 1 if i1 > 0 else 0
+            aligned = [(anchor, j1)]
+        for source_offset, output_offset in aligned:
+            alignment = source_alignments.get(source_offset)
+            if alignment is None:
+                continue
+            if (
+                selected_runs is not None
+                and selected_runs[output_offset] is not source_runs[source_offset]
+            ):
+                continue
+            result[output_offset] = alignment
+    return result
+
+
 def _script_token_recovery(
     source_run: ET.Element,
     segment_text: str,
@@ -1060,6 +1153,11 @@ def _build_mapped_insert_runs(
         allow_script_inheritance=bool(explicit_script_recovery or script_alignments),
         authorized_ranges=authorized_ranges,
     )
+    if script_alignments is None:
+        script_alignments = mapped_script_alignments(
+            spans, match_start=match_start, source_length=source_length,
+            replacement=replacement, format_map=format_map,
+        )
     cursor = 0
     inserted: list[ET.Element] = []
     for index, segment in enumerate(format_map):
