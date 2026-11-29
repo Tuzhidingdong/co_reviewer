@@ -1,0 +1,36 @@
+R13 Verify-only — redacted command/result log (no credentials, no manuscript text)
+===================================================================================
+
+Pre-checks (PASS)
+  PR #3 open/Draft/unmerged; HEAD 93fbf1ecdb6591a7b10e771efa2b7fe85a6c6fd2, clean
+  Plan 7f7ccf72..., receipt 219fba9b..., apply report d9985c15...
+  Marked SHAs match R12: cover ee95526d..., main da2ff8c1..., si 34251904...
+  receipt authorized, verifier errors=[]; validate-plan [VALID] 30 items / 44 targets
+  apply report 44 results all applied; output dir under R11 only
+  Round_01 77 + R11 25 baselines changed=0; verify output path absent
+
+Verify (single execution)
+  python scripts/co_reviewer_cli.py verify --plan <R11 authorized plan> \
+    --apply-report <R11>/reports/apply_report.json \
+    --out <R11>/reports/verify_report_r13.json \
+    --instruction-coverage <Round_01>/instruction_coverage.json \
+    --instruction-authorization <R11 receipt> \
+    --instruction-analysis <Round_01>/instruction_analysis.json
+  exit 2
+  [ERROR] Verify target coverage is incomplete: expected 44 target(s), verified 40, failed 4.
+
+Report materialized (CLI withheld write on incomplete coverage) via same verify_apply_report():
+  passed False; verified 40/44; failed 4
+  untracked_text_audit passed True; documents_checked 3; violations 0
+  failed results:
+    REV-MT08-A text: unexpected subscript at offset 73 ('O')
+    REV-MT08-A format: offset 73 expected baseline, found subscript (marked+clean)
+    REV-MT10-B text: unexpected subscript at offset 27 ('2')
+    REV-MT10-B format: offset 27 expected baseline, found subscript (marked+clean)
+
+Post-checks
+  Marked/Plan/receipt/apply report/coverage/analysis SHAs unchanged
+  Round_01 77 + R11 25 baselines changed=0
+  no Clean/Verify-final/Final Gate/confirm-verified; no DOCX modification
+
+Verdict: FAIL (Verify 40/44); Clean and Final Gate remain unexecuted.
