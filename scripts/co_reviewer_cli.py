@@ -5014,6 +5014,15 @@ def _verify_inserted_script_scope(
     return {"passed": not errors, "checked": True, "errors": errors}
 
 
+def _is_linked_format_only_target(target: Mapping[str, Any]) -> bool:
+    """Identify a format-only target whose source text belongs to a linked prose target."""
+    return (
+        target.get("find") == target.get("replace")
+        and isinstance(target.get("applies_to_target_index"), int)
+        and not isinstance(target.get("applies_to_target_index"), bool)
+    )
+
+
 def verify_apply_report(
     plan: dict[str, Any],
     apply_reports: list[dict[str, Any]],
@@ -5516,9 +5525,10 @@ def verify_apply_report(
                     )
                 else:
                     native_script_format_preserved = True
+                linked_format_only_target = _is_linked_format_only_target(target)
                 scoped_script_operations = []
                 inherited_script_alignments = {}
-                if insert_id is not None:
+                if insert_id is not None and not linked_format_only_target:
                     approved_replacement = target.get("replace", "")
                     inherited_script_alignments = _independent_script_expectation(
                         source_paragraphs[source_p_idx],
@@ -5558,7 +5568,12 @@ def verify_apply_report(
                         ):
                             scoped_script_operations.append(operation)
                 script_scope_integrity = (
-                    _verify_inserted_script_scope(
+                    {
+                        "passed": True, "checked": False, "errors": [],
+                        "delegated_to_prose_target": target.get("applies_to_target_index"),
+                    }
+                    if linked_format_only_target
+                    else _verify_inserted_script_scope(
                         inserted_runs,
                         inserted,
                         scoped_script_operations,
@@ -5610,11 +5625,6 @@ def verify_apply_report(
                         clean_paragraph = clean_paras[output_p_idx]
                 except (OSError, KeyError, ValueError, TypeError):
                     clean_paragraph = None
-                linked_format_only_target = (
-                    target.get("find") == target.get("replace")
-                    and isinstance(target.get("applies_to_target_index"), int)
-                    and not isinstance(target.get("applies_to_target_index"), bool)
-                )
                 script_integrity = (
                     {
                         "checked": False, "passed": True,
