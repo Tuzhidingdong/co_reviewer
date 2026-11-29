@@ -139,5 +139,5 @@
 
 本任务**未**修改代码/Schema/测试/Skill/Workflow/CLI，**未**创建 PR，**未**合并，未推送到 main；仅提交本报告到独立分支。合并与否由用户决定。
 
-报告首次提交 SHA：`PENDING_FINAL_COMMIT`
+报告首次提交 SHA：`12acfc22d4f0ed3db31d734277b9624976ba79ea`
 报告链接：`https://github.com/Tuzhidingdong/co_reviewer/blob/audit/retirement-final-confirmation-20261129/RETIRE_BATCHES_FINAL_CONFIRMATION.md`
