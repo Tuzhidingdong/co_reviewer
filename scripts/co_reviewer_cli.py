@@ -1821,6 +1821,9 @@ def _normalize_prose_targets_around_reference_citations(plan: dict[str, Any]) ->
                             or target.get("two_pass")
                             or target.get("allow_two_pass_overlap")
                             or target.get("revision_scoped_format_change")
+                            or _linked_format_targets(
+                                plan, str(item.get("id", "")), target_index, target
+                            )
                         ):
                             if existing_delegations or target.get("reference_citation_transaction_coverage") is not None:
                                 raise ValueError(
@@ -2589,6 +2592,12 @@ def _validate_reference_citation_composites(plan: Mapping[str, Any]) -> list[str
                 errors.append("%s.%s does not match the graph-bound transaction expectation." % (label, field))
         if row["prose_revision_item_id"] != item or row["prose_target_index"] != target_index:
             errors.append("%s prose coordinates do not match its owning target." % label)
+        if (
+            row["document"] != target.get("document")
+            or row["part"] != target.get("part", "word/document.xml")
+            or row["source_p_idx"] != target.get("p_idx")
+        ):
+            errors.append("%s document/part/paragraph does not match its owning target." % label)
         if (row["exact_source_find"] != target.get("find")
                 or row["exact_source_replace"] != target.get("replace")):
             errors.append("%s does not bind the exact logical prose find/replace." % label)
@@ -2608,6 +2617,40 @@ def _validate_reference_citation_composites(plan: Mapping[str, Any]) -> list[str
         find, replace = row["exact_source_find"], row["exact_source_replace"]
         token, token_new = row["citation_find"], row["citation_replace"]
         relative = row["citation_relative_offset"]
+        # Rebind the composite to the exact source paragraph and graph offset;
+        # a matching file hash alone does not prove the selected paragraph/text slice.
+        try:
+            from co_reviewer.document_engine import NS, parse_xml, visible_text
+            with zipfile.ZipFile(source_path, "r") as archive:
+                if row["part"] not in archive.namelist():
+                    raise ValueError("source Word XML part is missing")
+                source_root = parse_xml(archive.read(row["part"]))
+            source_paragraphs = (
+                source_root.findall(".//w:body//w:p", NS)
+                if row["part"] == "word/document.xml"
+                else source_root.findall(".//w:p", NS)
+            )
+            source_p_idx = row["source_p_idx"]
+            if (
+                not isinstance(source_p_idx, int) or isinstance(source_p_idx, bool)
+                or not 0 <= source_p_idx < len(source_paragraphs)
+            ):
+                raise ValueError("source paragraph index is outside the DOCX part")
+            source_paragraph_text = visible_text(source_paragraphs[source_p_idx])
+            if source_paragraph_text.count(find) != 1:
+                raise ValueError("exact prose find is not unique in the bound source paragraph")
+            source_find_start = source_paragraph_text.find(find)
+            if (
+                not isinstance(relative, int) or isinstance(relative, bool)
+                or not isinstance(row["source_offset"], int)
+                or row["source_offset"] != source_find_start + relative
+                or find[relative:relative + len(token)] != token
+                or source_paragraph_text[row["source_offset"]:row["source_offset"] + len(token)] != token
+            ):
+                raise ValueError("graph citation offset does not identify the exact token inside the source prose find")
+        except (OSError, KeyError, ValueError, TypeError, zipfile.BadZipFile) as exc:
+            errors.append("%s source paragraph/graph offset binding is invalid: %s" % (label, exc))
+            continue
         if (not isinstance(relative, int) or relative < 0
                 or relative + len(token) > len(find)
                 or find[relative:relative + len(token)] != token
