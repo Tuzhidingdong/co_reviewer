@@ -659,5 +659,74 @@ class ScriptFormatIntegrityTests(unittest.TestCase):
 
 
 
+    def test_format_only_target_borrows_bound_prose_replacement_map(self):
+        source_para = _paragraph([("Alpha ", None), ("O2", "subscript"), (" beta", None)])
+        output_para = _paragraph([("Gamma ", None), ("O2", "subscript"), (" beta", None)])
+        prose_target = {
+            "find": "Alpha O2 beta",
+            "replace": "Gamma O2 beta",
+            "document": "Manuscript",
+            "part": "word/document.xml",
+            "p_idx": 0,
+            "replacement_format_map": [{
+                "replacement_start": 0,
+                "replacement_end": len("Gamma O2 beta"),
+                "source_offset": 0,
+            }],
+        }
+        format_target = {
+            "find": "Gamma O2 beta",
+            "replace": "Gamma O2 beta",
+            "document": "Manuscript",
+            "part": "word/document.xml",
+            "p_idx": 0,
+            "applies_to_target_index": 0,
+        }
+        plan = {"revision_items": [{
+            "id": "REV-FORMAT-ONLY-SCRIPT",
+            "targets": [prose_target, format_target],
+        }]}
+        source_target = cli._linked_script_source_target(
+            plan, "REV-FORMAT-ONLY-SCRIPT", 1, format_target,
+        )
+        script_target = dict(format_target)
+        for field in ("find", "replace", "replacement_format_map"):
+            script_target[field] = source_target.get(field)
+        report = cli.verify_script_integrity(
+            source_para, output_para, output_para, script_target,
+            authorized_format_operations=[],
+        )
+        self.assertTrue(report["passed"], report)
+        self.assertEqual(
+            {row["offset"]: row["vertAlign"] for row in report["source_script_tokens"]},
+            {6: "subscript", 7: "subscript"},
+        )
+
+    def test_character_format_gate_delegates_superscript_and_subscript_to_script_gate(self):
+        source_para = _paragraph([("O2", None)])
+        marked_para = _paragraph([("O2", "subscript")])
+        target = {
+            "find": "O2",
+            "replace": "O2",
+            "document": "Manuscript",
+            "p_idx": 0,
+        }
+        character_report = cli.verify_character_format_integrity(
+            source_para, marked_para, marked_para, target,
+            authorized_format_operations=[],
+        )
+        self.assertTrue(character_report["passed"], character_report)
+        script_report = cli.verify_script_integrity(
+            source_para, marked_para, marked_para, target,
+            authorized_format_operations=[],
+        )
+        self.assertFalse(script_report["passed"], script_report)
+        self.assertTrue(
+            any("Unrequested subscript" in error for error in script_report["errors"]),
+            script_report,
+        )
+
+
+
 if __name__ == "__main__":
     unittest.main()
