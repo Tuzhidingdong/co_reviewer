@@ -1,0 +1,39 @@
+Task 001 — redacted read-only inventory / sync command log
+===========================================================
+
+Local repository (never written)
+  git -C E:\skills_maker\Co_reviewer rev-parse --show-toplevel -> E:/skills_maker/Co_reviewer
+  git rev-parse --abbrev-ref HEAD -> feat/paragraph-insert-reference-transaction-20261123
+  git rev-parse HEAD -> f8b71325061c7ae34f3b20d7b22d9549e2ed92d2
+  git remote -v -> origin https://github.com/Tuzhidingdong/Co_reviewer.git
+  git status --short --branch -> 2 unstaged modifications:
+      M scripts/co_reviewer_cli.py
+      M tests/test_reference_transaction.py
+  no staged changes, no untracked files
+  git status --porcelain --ignored -> 4 ignored cache dirs (107 ignored files)
+  git ls-files -> 154 tracked files, all source-like
+  core.autocrlf=true
+
+GitHub comparison object (read via separate full clone)
+  PR #3 API: state=open, draft=true, merged=false
+  head SHA 93fbf1ecdb6591a7b10e771efa2b7fe85a6c6fd2
+  base SHA abf5a7fb229dcb6d14f8a3435f478b3aca5aba3f
+  merge-base(f8b7132, 93fbf1ec) -> none (unrelated histories)
+  rev-list --left-right --count -> 1293 / 26
+  tree at PR HEAD -> 183 paths
+  each PR blob read with `git show 93fbf1ec:<path>` and hashed
+
+Byte-level comparison (normalized CRLF->LF where applicable)
+  compared paths 183; same 134; different 20; GitHub-only 29; local-only 0
+  source-like compared 180; non-source GitHub-only 3 (historical run artifacts)
+
+Sync branch
+  baseline: origin/feat/paragraph-insert-reference-transaction-20261123 @ f8b7132
+  (chosen because it exactly equals local HEAD; avoids deleting 26 PR-only source files
+   whose removal is not proven by the local worktree)
+  new branch sync/local-latest-source-20261129 (target did not exist; no force push)
+  copied all 154 local tracked source files byte-for-byte into the branch worktree
+  git add -A -> only 2 staged modifications (the locally modified files)
+  source_sync/ manifests and reports added; no code content was rewritten
+
+No Apply/Clean/Verify/Final Gate executed. PR #3 branch and base untouched.
