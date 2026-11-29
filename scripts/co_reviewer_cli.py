@@ -3204,6 +3204,7 @@ def preflight_plan(plan: dict[str, Any], author: str = "Co_Reviewer Preflight") 
         "targets_total": len(target_refs),
         "targets_preflighted": len(results) + len(delegated_targets) - composite_extra,
         "targets_executed_preflight": len(results),
+        "physical_patch_count": len(results),
         "targets_delegated": len(delegated_targets),
         "delegated_targets": delegated_targets,
         "targets_covered_by_transaction": len(covered_prose_targets),
