@@ -1,0 +1,22 @@
+{
+  "p_idx": 28,
+  "find_start": 135,
+  "source_offset_26": {
+    "ordinal": 5,
+    "start": 135,
+    "end": 162,
+    "vertAlign": null
+  },
+  "source_offset_27": {
+    "ordinal": 6,
+    "start": 162,
+    "end": 163,
+    "vertAlign": "subscript"
+  },
+  "candidate_map_segment_27": {
+    "replacement_start": 27,
+    "replacement_end": 28,
+    "source_offset": 27
+  },
+  "note": "offset 26 = plain H run; offset 27 = subscript 2 run; no full text included"
+}

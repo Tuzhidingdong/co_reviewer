@@ -1,0 +1,54 @@
+R9 candidate reauthorization package — redacted command/result log
+==================================================================
+
+Baseline
+  PR #3 open/Draft/unmerged; code HEAD 93fbf1ecdb6591a7b10e771efa2b7fe85a6c6fd2, worktree clean
+  Round_01 full SHA snapshot: 77 files -> reports/round01_before.json
+  plan SHA 23939466…; receipt SHA dd75a51b…; source DOCX SHA 2c7f55b8…
+
+Isolation
+  cloned repo_pr3_reauth_candidate_r9 @ exact HEAD
+  copied intents/analysis/coverage/reference plan/3 DOCX into PR3_REAUTH_CANDIDATE_R9/candidate
+  all subsequent writes only under candidate dir and reports dir
+
+Map generation (official product helper only)
+  compile-plan attempt with only MT10-B explicit map removed -> blocked by another stale explicit map
+  candidate intents regenerated from official build_auto_replacement_format_map(
+      allow_dominant_replace_fallback=True) for 19 replace intents
+  tools/fix_script_maps.py NOT run; no nearest-plain / nearest-ordinary Run logic used
+  helper output for REV-MT10-B[0]: [27,28) source_offset=27 (subscript Run), 9 segments
+  evidence: reports/candidate_map_generation.json, reports/candidate_run_evidence.json
+  corroboration (not used as authorization): failed_authorization_02 preserved plan recorded 27
+
+Compile / preflight
+  python scripts/co_reviewer_cli.py compile-plan --intents candidate/intents.json \
+    --instruction-coverage candidate/instruction_coverage.json \
+    --instruction-analysis candidate/instruction_analysis.json \
+    --out candidate/revision_plan.candidate.json
+    exit 0; 30 revision items
+  python scripts/co_reviewer_cli.py preflight-plan --plan candidate/revision_plan.candidate.json \
+    --out reports/preflight_report.json --author "Co_Reviewer Candidate Preflight"
+    exit 0; 44/44 targets safe
+
+Semantic validation (candidate only)
+  validate_replacement_format_map_in_paragraph for all 19 mapped targets with real scoped authorized_ranges
+    -> 19 PASS, 0 FAIL
+  in-memory negative copy for REV-MT10-B segment [27,28) set to 26
+    -> REJECTED with REPLACEMENT_FORMAT_MAP_SCRIPT_SOURCE_RUN_MISMATCH
+  machine result: reports/candidate_validation.json
+
+Diff vs current authorized Plan
+  unexpected semantic changes: 0
+  expected map regenerations: 7
+  expected candidate-isolation path changes: 44
+  expected recompile fingerprint changes: 0
+
+Authorization preview
+  candidate/instruction_authorization_assessment.candidate.json written (eligible, hashes bound)
+  NO authorization receipt signed; old receipt kept only as reference_old_authorization.json
+  NOT user-approved; NOT a new authorization
+
+SHA audit
+  Round_01 full snapshot after all steps: 77 files, changed=0
+
+Verdict: PASS — candidate ready for user review; no real Apply/Verify/Gate; no reauthorization.
