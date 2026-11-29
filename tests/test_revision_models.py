@@ -939,6 +939,31 @@ class RevisionModelsTests(unittest.TestCase):
         with self.assertRaisesRegex(RevisionModelError, "abandoned in the RevisionLedger"):
             ledger.assert_legacy_plan_matches(stale_plan)
 
+    def test_revision_targets_fingerprint_seals_composite_citation_decomposition(self):
+        item = {
+            "targets": [{
+                "document": "Manuscript",
+                "input_file": "source.docx",
+                "output_file": "marked.docx",
+                "find": "old [35] text",
+                "replace": "new [37] text",
+                "reference_citation_composite": {
+                    "citation_operation_id": "RT-CU-35",
+                    "prose_revision_item_id": "PROSE-1",
+                    "prose_target_index": 0,
+                    "source_docx_sha256": HASH_A,
+                    "segments": [
+                        {"role": "before_citation", "find": "old ", "replace": "new "},
+                        {"role": "after_citation", "find": " text", "replace": " text"},
+                    ],
+                },
+            }]
+        }
+        original = revision_targets_fingerprint(item)
+        changed = json.loads(json.dumps(item))
+        changed["targets"][0]["reference_citation_composite"]["segments"][0]["replace"] = "other "
+        self.assertNotEqual(original, revision_targets_fingerprint(changed))
+
     def test_revision_ledger_rejects_reviewer_facing_plan_drift(self):
         patch = Patch(
             patch_id="T1",
