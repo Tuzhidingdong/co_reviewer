@@ -1,0 +1,55 @@
+R4 acceptance — redacted command/result log (no manuscript text)
+================================================================
+
+Baseline
+  GitHub API GET pulls/3 -> open, draft=true, head=5c9c49d..., base=abf5a7f...
+  R2 report SHA = E569DE411ADFB309C84B5051F815EE53318E7BF9E822A9A26F96D50D6073A0FD
+  R3 report SHA = 97F89F03DE791B23941FDF48E7BE4126FE40E11C74FB3B9C764C19D75A238BD8
+  R3 snapshot SHA = B102ADE3D95FEAE6473BDB7545AD6F12F778DE2F9857E36BEB71AE6DC8645A50
+  Plan SHA = 2393946658bd34f78957939abaae488f1992557832f9a770aaef8b8fab4fc600
+  Authorization receipt SHA = dd75a51b86e3d2c57298168a578b47001bf7a14126276ccb6d1933df8552caaf
+  Source DOCX SHA: cover=9fbf54eb…, main=2c7f55b8…, si=bdd617fa… (all matched)
+  R4 worktree: repo_pr3_acceptance_r4 @ 5c9c49d, clean
+
+Coverage SHA discrepancy (resolved before any file move)
+  instruction_coverage_sha256(Coverage) = ebecbb83cab8a54f77ec0ded2e6ca54edd2f52682d7b6b9774420f622447454b
+  Coverage declared = same; receipt declared = same
+  validate_instruction_based_authorization(...) -> errors=[]
+  R3 Markdown's 2ae471f9… is stale; R3 authorization_chain.json's ebecbb83… is correct.
+
+Old Marked backup
+  verified old SHAs = 5447890d… / aa7d1c9f… / 31ab68f3…
+  moved to PR3_ACCEPTANCE_R4/backup/old_marked/
+  post-move SHA match = true for all three; original output paths freed = true
+
+Apply (one execution, original Plan/author/flags; only --report path changed)
+  python scripts/co_reviewer_cli.py apply --plan Round_01/revision_plan.instruction_authorized.json \
+    --author "Co_Reviewer Blind Test Agent" --report PR3_ACCEPTANCE_R4/reports/apply_report.json \
+    --instruction-coverage Round_01/instruction_coverage.json \
+    --instruction-authorization Round_01/instruction_based_authorization.json \
+    --instruction-analysis Round_01/instruction_analysis.json
+  exit=0; results: Cover 7/7, Main 32/32, SI 5/5; 30 items applied; 44 targets; plan unchanged.
+  new Marked SHA: cover=3f88a747…, main=8433b1b5…, si=4409b71b…
+
+Clean (three, R4 outputs, R4 apply report)
+  compile-clean-from-marked --marked <new Marked> --out <R4 clean> --report <R4 report> --apply-report <R4 apply report>
+  exit=0 x3; new Clean SHA equals previous Clean SHA for all three.
+
+OOXML run evidence (minimal)
+  See github_minimal_run_evidence.json; H2O '2' offset [27,28) vertAlign=baseline in new Marked and Clean.
+
+Verify (new apply report, R4 output)
+  exit=0; 44/44 verified; 0 failed; untracked-text violations=0
+  CL-04/MT08/MT10-B: format_integrity=PASS, script_integrity=PASS, lost=0, unexpected=0
+  NOTE: PASS does not prove H2O subscript; expectation suppressed by source-Run provenance.
+
+Final Gate (new artifacts; Marked byte-copies under R4/docs to avoid writing PDFs into Round_01)
+  exit=0; status=PATCH_READY; verdict=READY; scope=patch; round_status=NOT_VERIFIED
+  blockers=[]; all gates PASS; quality=PASS; pdf_render=PASS
+
+SHA audit
+  3 old Marked backed up byte-identically; 33 other snapshot files unchanged; other_changed=0
+  See github_sha_audit.json.
+
+Verdict: FAIL — H2O '2' remains baseline in real new Marked/Clean; real Apply closure not achieved.
+Tests: reused R2 evidence (same HEAD): 78/78 targeted; 778 full with 3 baseline-existing failures, no new ones.

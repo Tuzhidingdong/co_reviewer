@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "scope": "minimal OOXML run evidence; no full manuscript text",
+  "artifacts": {
+    "marked": "PR3_ACCEPTANCE_R4/docs/Manuscript.marked.docx (byte-identical copy of Round_01/output/Manuscript.marked.docx)",
+    "clean": "PR3_ACCEPTANCE_R4/Manuscript.clean.docx"
+  },
+  "paragraph": {
+    "document": "Manuscript",
+    "p_idx": 28,
+    "insert_revision_id": 50
+  },
+  "runs": [
+    {"replacement_offset_start": 27, "replacement_offset_end": 28, "text_length": 1, "token": "digit 2 of H2O", "vertAlign": "baseline", "note": "expected subscript per instruction; NOT restored in real artifacts"},
+    {"replacement_offset_start": 59, "replacement_offset_end": 61, "text_length": 2, "token": "unit exponent -1", "vertAlign": "superscript"},
+    {"replacement_offset_start": 134, "replacement_offset_end": 136, "text_length": 2, "token": "unit exponent -1", "vertAlign": "superscript"}
+  ],
+  "source_provenance": {
+    "plan_target": "REV-MT10-B[0]",
+    "find_offset_of_H2O_digit": 27,
+    "map_segment": {"replacement_start": 27, "replacement_end": 28, "source_offset": 26},
+    "source_run_at_find_offset_26": "ordinary run containing H, vertAlign absent",
+    "source_run_at_find_offset_27": "run containing subscript 2, vertAlign=subscript",
+    "consequence": "new Apply provenance-constrained alignment cannot inherit subscript; no explicit Pass-2 op covers this token"
+  },
+  "contrast_synthetic_test": {
+    "test": "tests/test_script_format_integrity.py::ScriptFormatIntegrityTests::test_long_mapped_segment_restores_only_source_script_token",
+    "result": "PASS at HEAD 5c9c49d (R2 evidence)",
+    "difference": "synthetic map source_offset points to the actual subscript Run; real Plan map points one character earlier"
+  },
+  "other_scope_checks": {
+    "O2_vs_20": "correct in CoverLetter p_idx=8 and Manuscript p_idx=24: O2 digit 2 subscript; digit 2 in 20 baseline; unit exponents superscript",
+    "untracked_text_violations": 0,
+    "verify_targets": "44/44 verified",
+    "final_gate": "PATCH_READY/READY, blockers=[]"
+  }
+}
