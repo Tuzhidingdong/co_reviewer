@@ -619,5 +619,51 @@ class ScriptFormatIntegrityTests(unittest.TestCase):
         )
         self.assertTrue(result["passed"], result)
 
+    # 21. Unicode sub/superscript typography is included by the insertion
+    #     scope gate even though it is not inherited from a source Run.
+    def test_unicode_script_characters_pass_inserted_script_scope(self):
+        old = "The formula is AB2."
+        new = "The formula is AB₂."
+        make_styled_docx(self.input, [[(old, {})]])
+        plan = self._plan(old, new, [{
+            "replacement_start": 0,
+            "replacement_end": len(new),
+            "source_offset": 0,
+        }])
+        verification = self._apply_and_verify(plan)
+        self.assertTrue(verification["passed"], verification)
+        self.assertEqual(
+            self._inserted_script_offsets(),
+            {new.index("₂"): "subscript"},
+        )
+
+    # 22. Script attributes are not checked twice by the non-script character
+    #     gate; the independent script gate remains responsible for rejecting
+    #     unauthorized script formatting.
+    def test_character_format_gate_delegates_script_to_script_integrity(self):
+        old = "The value is plain today."
+        new = "The value is plain and revised today."
+        source = _paragraph([(old, None)])
+        scripted = _paragraph([
+            (new[:new.index("plain")], None),
+            ("plain", "superscript"),
+            (new[new.index("plain") + len("plain"):], None),
+        ])
+        target = {
+            "find": old,
+            "replace": new,
+            "document": "Manuscript",
+            "p_idx": 0,
+        }
+        character_integrity = cli.verify_character_format_integrity(
+            source, scripted, scripted, target,
+        )
+        script_integrity = cli.verify_script_integrity(
+            source, scripted, scripted, target,
+        )
+        self.assertTrue(character_integrity["passed"], character_integrity)
+        self.assertFalse(script_integrity["passed"], script_integrity)
+        self.assertTrue(script_integrity["unexpected_script_tokens"])
+
 if __name__ == "__main__":
     unittest.main()
