@@ -1902,6 +1902,32 @@ class ReferenceTransactionTests(unittest.TestCase):
         merged["revision_items"].extend(copy.deepcopy(ordinary["revision_items"]))
         return merged
 
+    def test_composite_physical_views_preserve_stable_target_identity(self):
+        import co_reviewer_cli as cli
+        target = {
+            "document": "Manuscript",
+            "target_identity_mode": "stable_target_ref",
+            "target_ref": {
+                "document": "Manuscript",
+                "part": "word/document.xml",
+                "paragraph_id": "p-stable-001",
+                "text_sha256": "a" * 64,
+            },
+            "reference_citation_composite": {
+                "source_p_idx": 7,
+                "segments": [
+                    {"role": "before_citation", "find": "old ", "replace": "new "},
+                    {"role": "after_citation", "find": " text", "replace": " revised"},
+                ],
+            },
+        }
+        views = cli._physical_target_views(target)
+        self.assertEqual(len(views), 2)
+        for view in views:
+            self.assertEqual(view["target_identity_mode"], "stable_target_ref")
+            self.assertEqual(view["target_ref"], target["target_ref"])
+            self.assertEqual(view["p_idx"], 7)
+
     def test_composite_target_full_lifecycle_and_single_citation_writer(self):
         import io
         import json
