@@ -2500,11 +2500,10 @@ def _reference_citation_composites(plan: Mapping[str, Any]) -> dict[tuple[Any, i
                 continue
             row = target.get("reference_citation_composite")
             if isinstance(row, Mapping):
-                result[(item.get("id"), target_index)] = {
-                    **copy.deepcopy(dict(row)),
-                    "prose_revision_item_id": item.get("id"),
-                    "prose_target_index": target_index,
-                }
+                # Preserve the stored owner coordinates. The validator must
+                # compare them with the actual Plan location rather than
+                # silently repairing them while building its lookup index.
+                result[(item.get("id"), target_index)] = copy.deepcopy(dict(row))
     return result
 
 
