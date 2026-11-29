@@ -5,6 +5,7 @@ artifacts are read-only baselines; no prior Plan/Coverage/Apply/Verify artifact
 is regenerated here.
 """
 import json
+import os
 import sys
 import unittest
 import zipfile
@@ -24,7 +25,7 @@ from co_reviewer.document_engine import (  # noqa: E402
 from co_reviewer.plan_compiler import compile_revision_plan  # noqa: E402
 from test_format_preservation import make_styled_docx, q  # noqa: E402
 
-RUNS = Path(r"E:\Writting\Capillary_bridge\08\co_reviewer_runs")
+RUNS = Path(os.environ.get("CO_REVIEWER_HISTORICAL_RUNS", r"E:\Writting\Capillary_bridge\08\co_reviewer_runs"))
 A = RUNS / "round_full_20261126_apply"
 B = RUNS / "round-20261127-093653-90b36443"
 C = RUNS / "round_real_acceptance_20261127_170000"
@@ -67,6 +68,7 @@ def source_spans(path, paragraph_index):
     return spans
 
 
+@unittest.skipUnless(RUNS.is_dir(), "requires historical DOCX artifacts; set CO_REVIEWER_HISTORICAL_RUNS")
 class ABaselineCompatibilityTests(unittest.TestCase):
     """A round is the historical success baseline for unaffected content."""
 
@@ -127,6 +129,7 @@ class ABaselineCompatibilityTests(unittest.TestCase):
             self.assertIn("subscript", si_flags[pos + len(token) - 1])
 
 
+@unittest.skipUnless(RUNS.is_dir(), "requires historical DOCX artifacts; set CO_REVIEWER_HISTORICAL_RUNS")
 class BCollapseReproductionTests(unittest.TestCase):
     """B round defect must be captured from real saved artifacts."""
 
@@ -169,6 +172,7 @@ class BCollapseReproductionTests(unittest.TestCase):
                             for op in ops), ops)
 
 
+@unittest.skipUnless(RUNS.is_dir(), "requires historical DOCX artifacts; set CO_REVIEWER_HISTORICAL_RUNS")
 class ValidatorExplicitAuthorizationTests(unittest.TestCase):
     """Five blocked targets must pass only via character-scoped authorization."""
 
@@ -255,6 +259,7 @@ class ValidatorExplicitAuthorizationTests(unittest.TestCase):
                 ])
 
 
+@unittest.skipUnless(RUNS.is_dir(), "requires historical DOCX artifacts; set CO_REVIEWER_HISTORICAL_RUNS")
 class NewChecksAndMatureContractProtectionTests(unittest.TestCase):
     def test_final_gate_blocks_when_contract_checks_are_missing_or_failing(self):
         from co_reviewer.final_gate import evaluate_final_gate
