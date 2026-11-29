@@ -1,0 +1,41 @@
+R10 formal reauthorization — redacted command/result log (no credentials, no manuscript text)
+============================================================================================
+
+Baseline
+  PR #3 open/Draft/unmerged; HEAD 93fbf1ecdb6591a7b10e771efa2b7fe85a6c6fd2, clean worktree
+  R9 report SHA A140CD3F... verified; Round_01 path verified
+  Round_01 full snapshot: 77 files -> reports/round01_before.json
+  old Plan 23939466..., old receipt dd75a51b..., source DOCX 2c7f55b8...
+  Coverage file 87ee3324..., internal coverage_sha256 ebecbb83...
+  old authorization validator errors = []
+
+Data generation (R10 candidate copies only; real Round_01 read-only)
+  copied intents/analysis/coverage + 3 DOCX from Round_01 into R10/candidate
+  removed 11 stale explicit maps in candidate intents
+  generated 19 maps via official build_auto_replacement_format_map(allow_dominant_replace_fallback=True)
+  tools/fix_script_maps.py NOT run; no nearest-plain logic used
+  REV-MT10-B[0]: [27,28) source_offset=27, 9 segments
+
+CLI stages
+  compile-plan -> 30 revision items, exit 0
+  preflight-plan -> 44/44 safe, exit 0
+  validate-plan -> [VALID] 30 items / 44 targets, exit 0
+  semantic validation -> 19 mapped targets PASS, 0 FAIL
+  in-memory negative (26) -> REJECTED REPLACEMENT_FORMAT_MAP_SCRIPT_SOURCE_RUN_MISMATCH
+  diff vs old plan -> 0 unexpected semantic changes, 7 map regenerations, 44 isolated paths
+
+Authorization issuance
+  authorize-instruction-plan --plan R10 preflighted plan --instruction-coverage R10 coverage \
+    --assessment R10 assessment (user authorization basis recorded in review_notes) \
+    --out-plan R10 revision_plan.authorized.json \
+    --out-authorization R10 instruction_based_authorization.json \
+    --instruction-analysis R10 analysis
+  exit 0; authorized targets 44
+  receipt status authorized; validator read-back errors = []
+  new plan file SHA 8b260c48..., new receipt file SHA 953bf395..., internal authorization_sha256 c5233424...
+
+SHA audit
+  Round_01 after: 77 files, changed=0
+  old Plan/receipt unchanged; no Apply/Clean/Verify/Final Gate executed.
+
+Verdict: PASS (formally reauthorized); real H2O DOCX not fixed; Apply not authorized here.

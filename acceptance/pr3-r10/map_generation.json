@@ -1,0 +1,286 @@
+{
+  "helper": "build_auto_replacement_format_map(allow_dominant_replace_fallback=True)",
+  "intents": [
+    {
+      "id": "REV-CL01-A",
+      "map": null
+    },
+    {
+      "id": "REV-CL02-A",
+      "map": null
+    },
+    {
+      "id": "REV-CL03-A",
+      "map": null
+    },
+    {
+      "id": "REV-CL04-A",
+      "segments": 15,
+      "offsets": [
+        0,
+        33,
+        34,
+        64,
+        66,
+        108,
+        109,
+        112,
+        115,
+        216,
+        218,
+        229,
+        230,
+        233,
+        235
+      ],
+      "segment_27": null
+    },
+    {
+      "id": "REV-MT01-A",
+      "map": null
+    },
+    {
+      "id": "REV-MT02-A",
+      "map": null
+    },
+    {
+      "id": "REV-MT03-A",
+      "segments": 3,
+      "offsets": [
+        0,
+        122,
+        124
+      ],
+      "segment_27": null
+    },
+    {
+      "id": "REV-MT03-B",
+      "segments": 3,
+      "offsets": [
+        0,
+        105,
+        108
+      ],
+      "segment_27": null
+    },
+    {
+      "id": "REV-MT04-A",
+      "map": null
+    },
+    {
+      "id": "REV-MT06-A",
+      "segments": 11,
+      "offsets": [
+        0,
+        43,
+        45,
+        53,
+        54,
+        56,
+        102,
+        104,
+        115,
+        116,
+        118
+      ],
+      "segment_27": null
+    },
+    {
+      "id": "REV-MT07-A",
+      "map": null
+    },
+    {
+      "id": "REV-MT08-A",
+      "segments": 10,
+      "offsets": [
+        0,
+        34,
+        35,
+        46,
+        47,
+        49,
+        66,
+        68,
+        129,
+        131
+      ],
+      "segment_27": null
+    },
+    {
+      "id": "REV-MT09-A",
+      "segments": 7,
+      "offsets": [
+        0,
+        40,
+        41,
+        85,
+        92,
+        154,
+        161
+      ],
+      "segment_27": null
+    },
+    {
+      "id": "REV-MT09-B",
+      "segments": 3,
+      "offsets": [
+        0,
+        31,
+        32
+      ],
+      "segment_27": null
+    },
+    {
+      "id": "REV-MT10-A",
+      "segments": 9,
+      "offsets": [
+        0,
+        53,
+        55,
+        123,
+        127,
+        165,
+        167,
+        251,
+        255
+      ],
+      "segment_27": null
+    },
+    {
+      "id": "REV-MT10-B",
+      "segments": 9,
+      "offsets": [
+        0,
+        27,
+        28,
+        59,
+        61,
+        134,
+        136,
+        162,
+        166
+      ],
+      "segment_27": {
+        "replacement_start": 27,
+        "replacement_end": 28,
+        "source_offset": 27
+      }
+    },
+    {
+      "id": "REV-MT10-C",
+      "segments": 2,
+      "offsets": [
+        0,
+        32
+      ],
+      "segment_27": null
+    },
+    {
+      "id": "REV-MT10-REN33",
+      "segments": 3,
+      "offsets": [
+        0,
+        1,
+        3
+      ],
+      "segment_27": null
+    },
+    {
+      "id": "REV-MT10-REN34",
+      "segments": 3,
+      "offsets": [
+        0,
+        1,
+        3
+      ],
+      "segment_27": null
+    },
+    {
+      "id": "REV-MT10-REN35",
+      "segments": 3,
+      "offsets": [
+        0,
+        1,
+        3
+      ],
+      "segment_27": null
+    },
+    {
+      "id": "REV-MT11-A",
+      "segments": 7,
+      "offsets": [
+        0,
+        51,
+        53,
+        98,
+        102,
+        149,
+        150
+      ],
+      "segment_27": null
+    },
+    {
+      "id": "REV-MT12-A",
+      "segments": 3,
+      "offsets": [
+        0,
+        139,
+        140
+      ],
+      "segment_27": null
+    },
+    {
+      "id": "REV-MT13-A",
+      "segments": 5,
+      "offsets": [
+        0,
+        41,
+        42,
+        47,
+        48
+      ],
+      "segment_27": null
+    },
+    {
+      "id": "REV-MT15-A",
+      "segments": 7,
+      "offsets": [
+        0,
+        49,
+        52,
+        195,
+        197,
+        270,
+        272
+      ],
+      "segment_27": null
+    },
+    {
+      "id": "REV-MT17-A",
+      "segments": 4,
+      "offsets": [
+        0,
+        51,
+        54,
+        55
+      ],
+      "segment_27": null
+    },
+    {
+      "id": "REV-SI03-A",
+      "map": null
+    },
+    {
+      "id": "REV-SI04-A",
+      "map": null
+    },
+    {
+      "id": "REV-SI09-A",
+      "segments": 1,
+      "offsets": [
+        0
+      ],
+      "segment_27": null
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "schema_version": "1.0",
+  "code_head": "93fbf1ecdb6591a7b10e771efa2b7fe85a6c6fd2",
+  "new_plan_file": "PR3_FORMAL_REAUTHORIZATION_R10/candidate/revision_plan.authorized.json",
+  "new_plan_sha256": "8b260c4838ae568dc29ac47e10cc97d43d789a1f515174268e198b5dcad5e9ce",
+  "new_receipt_file": "PR3_FORMAL_REAUTHORIZATION_R10/candidate/instruction_based_authorization.json",
+  "new_receipt_sha256": "953bf3954902d61da709b13c9e95bcb56276a1cad66f0a21b24949bd40b9bef6",
+  "receipt_authorization_sha256": "c523342499fd21d970871d6f3d430748059816892f8612ec601f03d6131be6e3",
+  "receipt_status": "authorized",
+  "receipt_type": "instruction_based_authorization",
+  "authorized_targets": 44,
+  "authorized_requirements": 32,
+  "coverage_internal_sha256": "ebecbb83cab8a54f77ec0ded2e6ca54edd2f52682d7b6b9774420f622447454b",
+  "coverage_file_sha256": "87ee3324c161d43d2cd00b764c783c92d3feaa5c7b6f20095293ba6097accfb5",
+  "old_plan_sha256": "2393946658bd34f78957939abaae488f1992557832f9a770aaef8b8fab4fc600",
+  "old_receipt_sha256": "dd75a51b86e3d2c57298168a578b47001bf7a14126276ccb6d1933df8552caaf",
+  "plan_validation": "30 items / 44 targets VALID",
+  "semantic_audit": {
+    "mapped_targets": 19,
+    "passed": 19,
+    "failed": 0
+  },
+  "negative_26": "REJECTED: REPLACEMENT_FORMAT_MAP_SCRIPT_SOURCE_RUN_MISMATCH",
+  "h2o_run_evidence": {
+    "offset_26_run": "ordinal 5, [135,162), no vertAlign (plain H)",
+    "offset_27_run": "ordinal 6, [162,163), vertAlign=subscript",
+    "candidate_map_segment": "[27,28) source_offset=27"
+  },
+  "diff_summary": {
+    "unexpected_semantic_changes": 0,
+    "expected_map_regenerations": 7,
+    "expected_isolation_paths": 44,
+    "expected_recompile_artifacts": 0
+  },
+  "round01_files": 77,
+  "round01_changed": 0,
+  "apply_executed": false
+}
