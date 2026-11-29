@@ -244,7 +244,7 @@ class InstructionPlanLifecycleTests(unittest.TestCase):
         self.assertIsInstance(reports, list)
         for entry in reports:
             self.assertEqual(entry.get("authorized_plan_sha256"), self.authorized_plan_sha)
-            self.assertEqual(entry.get("plan_file"), str(self.authorized_plan_path))
+            self.assertEqual(entry.get("plan_file"), str(self.authorized_plan_path.resolve()))
             self.assertEqual(entry.get("authorization_sha256"),
                              self._read_json(self.authorization_path)["authorization_sha256"])
             self.assertEqual(entry.get("round_id"), "round-lifecycle-test")
