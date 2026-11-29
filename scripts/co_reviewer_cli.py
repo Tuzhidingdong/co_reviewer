@@ -1901,13 +1901,23 @@ def _normalize_prose_targets_around_reference_citations(plan: dict[str, Any]) ->
                                         f"{item.get('id')} must have real text on both sides of the citation."
                                     )
                                 old_map = target.get("replacement_format_map")
-                                before_map = project_citation_format_map(
-                                    old_map, 0, new_at, 0, old_at,
-                                )
-                                after_map = project_citation_format_map(
-                                    old_map, new_at + len(token_new), len(old_replace),
-                                    old_at + len(token), len(old_find),
-                                )
+                                try:
+                                    before_map = project_citation_format_map(
+                                        old_map, 0, new_at, 0, old_at,
+                                    )
+                                    after_map = project_citation_format_map(
+                                        old_map, new_at + len(token_new), len(old_replace),
+                                        old_at + len(token), len(old_find),
+                                    )
+                                except ValueError as projection_error:
+                                    # Projection failure remains fail-closed and retains
+                                    # the established citation-scope refusal category.
+                                    # Include the precise composite reason for diagnosis.
+                                    raise ValueError(
+                                        "REFERENCE_CITATION_DELEGATION_FORMAT_SCOPE_BLOCKED: "
+                                        "REFERENCE_CITATION_COMPOSITE_FORMAT_MAP_UNPROJECTABLE: "
+                                        + str(projection_error)
+                                    ) from projection_error
                                 composite = {
                                     "citation_operation_id": str(expectation.get("operation_id", "")),
                                     "prose_revision_item_id": str(item.get("id", "")),
@@ -5504,6 +5514,7 @@ def verify_apply_report(
                     )
                     source_find = script_source_target.get("find", "")
                     source_replace = script_source_target.get("replace", "")
+                    source_paragraph = source_paragraphs[source_p_idx]
                     inherited_script_alignments = (
                         _independent_script_expectation(
                             source_paragraph,
