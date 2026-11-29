@@ -2000,6 +2000,12 @@ class ReferenceTransactionTests(unittest.TestCase):
 
         tampered = copy.deepcopy(merged)
         composite = tampered["revision_items"][1]["targets"][0]["reference_citation_composite"]
+        composite["prose_revision_item_id"] = "WRONG-OWNER"
+        self.assertTrue(any("prose coordinates" in error
+                            for error in cli.validate_plan(tampered, require_approval=False)))
+
+        tampered = copy.deepcopy(merged)
+        composite = tampered["revision_items"][1]["targets"][0]["reference_citation_composite"]
         composite["segments"][1]["find"] = " needs " + composite["segments"][1]["find"]
         self.assertTrue(any("segments do not reconstruct" in error
                             for error in cli.validate_plan(tampered, require_approval=False)))
