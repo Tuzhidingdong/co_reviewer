@@ -186,17 +186,21 @@ class Mt11PathBTests(unittest.TestCase):
             "explicitly_authorized_deletions": [{"kind": "citation", "text": "[35]"}],
         }
         script_out = self.replace.index("-1")
-        script_out_2 = self.replace.index("-1", script_out + 2)
+        source_script_out = self.find.index("-1")
         if format_map is None:
             f35 = self.find.index("35") - 1
             r37 = self.replace.index("37") - 1
             gamma = self.find.index("γ")
             tail_start = r37 + 4
             gamma_out = self.replace.index("γ", tail_start)
-            # Only gamma inherits the italic source Run; cm-1 script is
-            # authorized explicitly by inline markup in the intent.
+            # The retained 925 cm-1 token maps to its exact source superscript
+            # Run. The new 1023 cm-1 has no inline format markup and stays baseline.
             format_map = [
-                {"replacement_start": 0, "replacement_end": r37,
+                {"replacement_start": 0, "replacement_end": script_out,
+                 "source_offset": 0},
+                {"replacement_start": script_out, "replacement_end": script_out + 2,
+                 "source_offset": source_script_out},
+                {"replacement_start": script_out + 2, "replacement_end": r37,
                  "source_offset": 0},
                 {"replacement_start": r37, "replacement_end": r37 + 4,
                  "source_offset": f35},
@@ -301,9 +305,16 @@ class Mt11PathBTests(unittest.TestCase):
         for inserted in ins_nodes:
             for deleted in del_nodes:
                 self.assertFalse(deleted in list(inserted.iter()))
-        superscript = {"superscript" for node in paragraph.findall(".//w:vertAlign", {"w": NS["w"]})
-                       if node.get(docx_qn("w:val")) == "superscript"}
-        self.assertTrue(superscript)
+        inserted_superscript_runs = [
+            run_plain_text(run)
+            for inserted in ins_nodes
+            for run in inserted.findall(".//w:r", {"w": NS["w"]})
+            for node in [run.find("w:rPr/w:vertAlign", {"w": NS["w"]})]
+            if node is not None and node.get(docx_qn("w:val")) == "superscript"
+        ]
+        # Inspect inserted Runs only: the source superscript inside w:del
+        # must not make this assertion pass.
+        self.assertEqual(inserted_superscript_runs, ["-1"])
         self.assertTrue(paragraph.findall(".//w:i", {"w": NS["w"]}))
 
     def test_format_scope_fail_closed_variants(self):
@@ -322,7 +333,14 @@ class Mt11PathBTests(unittest.TestCase):
 
         # wrong source_offset for the citation segment -> fails deeper contract
         bad = json.loads(json.dumps(base))
-        bad["revision_items"][1]["targets"][0]["replacement_format_map"][1]["source_offset"] = gamma
+        cite_index = next(
+            index for index, segment
+            in enumerate(bad["revision_items"][1]["targets"][0]["replacement_format_map"])
+            if segment["replacement_start"] == r37
+        )
+        bad["revision_items"][1]["targets"][0]["replacement_format_map"][cite_index][
+            "source_offset"
+        ] = gamma
         with self.assertRaises(ValueError):
             cli.preflight_plan(bad)
 
