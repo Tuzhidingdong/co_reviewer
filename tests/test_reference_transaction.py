@@ -1874,8 +1874,10 @@ class ReferenceTransactionTests(unittest.TestCase):
         find = find or "The old claim [35] needs review."
         replace = replace or "The new claim [37] requires careful review."
         format_map = format_map if format_map is not None else [
+            # The citation number (replacement offsets 15–17) is owned solely
+            # by the Reference Transaction. The prose maps deliberately stop
+            # before it and resume at the closing bracket.
             {"replacement_start": 0, "replacement_end": 15, "source_offset": 0},
-            {"replacement_start": 15, "replacement_end": 17, "source_offset": 15},
             {"replacement_start": 17, "replacement_end": 19, "source_offset": 17},
             {"replacement_start": 19, "replacement_end": 27, "source_offset": 19},
             {"replacement_start": 27, "replacement_end": len(replace), "source_offset": 24},
