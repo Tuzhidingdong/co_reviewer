@@ -1,0 +1,35 @@
+Task 002 (R14) — redacted read-only command/analysis log
+==========================================================
+
+Dependency / baseline (verified before starting)
+  Task 001 PR comment issuecomment-7256444628; report SHA 9A27599D...
+  sync branch sync/local-latest-source-20261129
+  source snapshot commit fc6e35491e9b432de9b2ee471cd606422cacf468
+  branch head d74ecd3862eed38592673394f7d96814673b449a
+  154/154 readback PASS; PR head 93fbf1ec... used only as comparison
+  9 relevant source files materialized from each commit via `git show` (raw bytes)
+
+Evidence SHA re-check (all matched, read-only)
+  Plan 7f7ccf72..., receipt 219fba9b..., apply report d9985c15...
+  R13 verify JSON 6F3071BE..., marked manuscript da2ff8c1..., source docx 2c7f55b8...
+
+Read-only analyses executed
+  - parse source/Marked OOXML with snapshot document_engine helpers; compute visible-run
+    offsets, Run ordinals and vertAlign; no DOCX written
+  - pure-function calls to PR-head verify_script_integrity and
+    _independent_script_expectation with existing Plan/DOCX/clean-view inputs
+  - 4-case reproduction reproduced all 4 R13 results exactly (see apply_verify_call_trace.json)
+  - grep/read of snapshot and PR-head code for Apply/Verify/Plan functions with line numbers
+
+Explicitly NOT executed
+  - no Apply / Clean / Verify CLI / Final Gate / confirm-verified
+  - no synthetic DOCX, no test fixture written to any repo, no source/test/config edit
+  - no Plan/receipt/Coverage/analysis/DOCX/report modification
+  - no PR metadata change; PR #3 remains open/Draft/unmerged
+
+Published artifacts (redacted only)
+  PR3_VERIFY_ROOTCAUSE_R14_REPORT.md
+  target_format_trace.json (offsets / Run ordinals / format state / field names only)
+  apply_verify_call_trace.json (function names + line numbers + reproduction summary)
+  code_baseline_comparison.json (SHA / line counts / semantic differences)
+  redacted_readonly_commands.log

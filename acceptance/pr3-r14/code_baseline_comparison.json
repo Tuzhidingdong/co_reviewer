@@ -1,0 +1,79 @@
+{
+  "task001_snapshot_commit": "fc6e35491e9b432de9b2ee471cd606422cacf468",
+  "task001_branch_head": "d74ecd3862eed38592673394f7d96814673b449a",
+  "task001_report_sha256": "9A27599D2B916E7F74895CC9763AF7FA6CCCE1C8BC88BAE78B69F0217D9F463D",
+  "pr_head_commit": "93fbf1ecdb6591a7b10e771efa2b7fe85a6c6fd2",
+  "lineage": "unrelated histories (symmetric difference 1293/26); all 9 relevant source files differ byte-wise",
+  "files": {
+    "scripts/co_reviewer_cli.py": {
+      "snapshot_sha256": "f2fc953aaada51492540579bd6b7912c39abf7bc6c1068847b87a344ae3851b7",
+      "pr_head_sha256": "5fe33974fcd4fa323e015685190cbde7c3a2906fbf518cd0ae216fea1aec96d0",
+      "byte_identical": false,
+      "snapshot_lines": 10177,
+      "pr_head_lines": 12320
+    },
+    "scripts/co_reviewer/document_engine.py": {
+      "snapshot_sha256": "bc3b7627005d656eee409e7c0b8da789f2fba48147c48eaab37be94ee7a21280",
+      "pr_head_sha256": "f50b919c8533b1ae7c6f039336d54c5a160c2685afb2440e1be32e7b9d7bb5f6",
+      "byte_identical": false,
+      "snapshot_lines": 2121,
+      "pr_head_lines": 2928
+    },
+    "scripts/co_reviewer/plan_compiler.py": {
+      "snapshot_sha256": "9f6959bc66cb51823e979415618d33dda00614422b1b3f8e3629d34fca70f6b2",
+      "pr_head_sha256": "29c5ae92f045141ced6a1ab579aad9e02bea9fc2043b475ea6fe9a6119a3ae8d",
+      "byte_identical": false,
+      "snapshot_lines": 501,
+      "pr_head_lines": 768
+    },
+    "scripts/co_reviewer/final_gate.py": {
+      "snapshot_sha256": "17a34d47933d6a9963ac9879f6e7be2f677c6bd30a23a7cbf7d485d3ed18c396",
+      "pr_head_sha256": "0117a393cdd1d9cba77211f27778aedf8bfae4ed10371a7c8f1ddfd1a5753681",
+      "byte_identical": false,
+      "snapshot_lines": 713,
+      "pr_head_lines": 968
+    },
+    "scripts/co_reviewer/instruction_coverage.py": {
+      "snapshot_sha256": "bd0300ba0f9cd41b34a9ecea0ed154aae33dd5a290e9f8862ec389563b919097",
+      "pr_head_sha256": "d023045496e6433aa6b480ee75aa74f6892a8fad696d61218e8351b776599cf7",
+      "byte_identical": false,
+      "snapshot_lines": 367,
+      "pr_head_lines": 901
+    },
+    "scripts/co_reviewer/revision_models.py": {
+      "snapshot_sha256": "95d340b9d89d8267ef90a225e077ffcd99a26ba76dafc038184cfa431d4e4308",
+      "pr_head_sha256": "403b40a9e1d1dc5ca527de81e50714a310178ad044ff56689548547ee1fa1ded",
+      "byte_identical": false,
+      "snapshot_lines": 3574,
+      "pr_head_lines": 3591
+    },
+    "scripts/co_reviewer/v232_contract.py": {
+      "snapshot_sha256": "d0a338189aa2a442fbc94eede00e567979abafe2c2565534a14e0152035864bb",
+      "pr_head_sha256": "c4996eb09a3fadefd6b52f55a64d9a2702d84bc21bd736cca4f92f132de0111e",
+      "byte_identical": false,
+      "snapshot_lines": 2453,
+      "pr_head_lines": 2471
+    },
+    "scripts/co_reviewer/reference_transaction.py": {
+      "snapshot_sha256": "f1b57e73187cfd7936fdafb8fa8fb0e5115c3e73002fc568735dc7f893b96f9d",
+      "pr_head_sha256": "2b0317a114c6ac1cd267734ccae2a86bcf2c9976dc1af1fa0b01703a9f3d28cf",
+      "byte_identical": false,
+      "snapshot_lines": 1315,
+      "pr_head_lines": 1408
+    },
+    "scripts/co_reviewer/identity.py": {
+      "snapshot_sha256": "c3be5b10360a92566546310f20f130666e5f6b433e5d4e86d0f498d220311fc8",
+      "pr_head_sha256": "99f6d21c19115f13053a7f91cf806d74e4142918f4a8befca6d898c861401fde",
+      "byte_identical": false,
+      "snapshot_lines": 468,
+      "pr_head_lines": 469
+    }
+  },
+  "semantic_differences": [
+    "PR head adds validate_replacement_format_map / validate_replacement_format_map_in_paragraph (script provenance guards); absent in snapshot.",
+    "PR head _build_mapped_insert_runs uses mapped_script_alignments/_script_token_recovery and fails closed; snapshot uses a length/whitespace baseline-reset heuristic.",
+    "PR head build_auto_replacement_format_map prefers a baseline anchor for insert opcodes; snapshot anchors to the immediately preceding character even if script-formatted.",
+    "PR head verify_script_integrity uses _independent_script_expectation with the Plan map plus explicit scoped ops; snapshot _verify_inserted_script_scope uses explicit ops only.",
+    "PR head verify_character_format_integrity docstring states the Apply-written replacement_format_map is never the source of truth; snapshot append_expected_segment does honor the map in format-integrity checks."
+  ]
+}

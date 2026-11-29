@@ -1,0 +1,130 @@
+{
+  "schema_version": "1.0",
+  "note": "Function names are attributed to the SHA in which they exist; no CLI production execution was performed in R14.",
+  "task001_snapshot": {
+    "branch": "sync/local-latest-source-20261129",
+    "commit": "fc6e35491e9b432de9b2ee471cd606422cacf468",
+    "branch_head": "d74ecd3862eed38592673394f7d96814673b449a",
+    "report_sha256": "9A27599D2B916E7F74895CC9763AF7FA6CCCE1C8BC88BAE78B69F0217D9F463D",
+    "functions": {
+      "scripts/co_reviewer/document_engine.py": {
+        "build_auto_replacement_format_map": "461-544",
+        "build_run / make_run (rPr clone)": "367-392",
+        "_build_mapped_insert_runs": "547-628",
+        "make_insert_runs": "949-974",
+        "replace_in_paragraph": "1084-1294",
+        "prepare_document (Pass1 1885-1903, Pass2 1909-1972)": "1469-2090"
+      },
+      "scripts/co_reviewer_cli.py": {
+        "validate_plan structural map check": "953-987",
+        "_paragraph_character_formats": "3192-3218",
+        "_verify_paragraph_format_integrity": "3221-3539",
+        "source_vertical_alignments": "3327-3350",
+        "expected_run_node": "3362-3376",
+        "append_expected_segment": "3378-3417",
+        "replacement_map consumption": "3419-3445",
+        "_verify_inserted_script_scope": "3542-3621",
+        "verify_apply_report": "3624-4160",
+        "failure reason routing": "4157-4160"
+      },
+      "scripts/co_reviewer/plan_compiler.py": {
+        "compile_revision_plan": "292-487",
+        "map attach": "458-470"
+      }
+    }
+  },
+  "pr_head": {
+    "commit": "93fbf1ecdb6591a7b10e771efa2b7fe85a6c6fd2",
+    "functions": {
+      "scripts/co_reviewer_cli.py": {
+        "_independent_script_expectation": "3389-3428",
+        "verify_script_integrity": "3571-3762",
+        "scoped-op word pop / overwrite": "3632-3647",
+        "unexpected-token emission": "3743-3761",
+        "verify_character_format_integrity": "3765+",
+        "sibling ops collected": "5150-5178",
+        "verify_script_integrity call": "5146-5149",
+        "pass condition": "5220-5229"
+      },
+      "scripts/co_reviewer/document_engine.py": {
+        "validate_replacement_format_map": "627-788",
+        "mapped_script_alignments": "982-1072",
+        "_script_token_recovery": "1075-1192",
+        "_build_mapped_insert_runs": "1195-1292"
+      }
+    }
+  },
+  "reproduction": {
+    "method": "read-only calls to PR-head pure function verify_script_integrity with existing Plan/DOCX/clean-view inputs",
+    "script": "ROOTCAUSE_R14/repro_verify.py (not published; no source or manuscript text in outputs)",
+    "results": [
+      {
+        "item": "REV-MT08-A",
+        "target": 0,
+        "ops": "sibling",
+        "expected_offsets": [
+          63,
+          74,
+          103,
+          104,
+          160,
+          161,
+          250,
+          251
+        ],
+        "unexpected": [
+          73
+        ],
+        "matches_r13": true
+      },
+      {
+        "item": "REV-MT08-A",
+        "target": 1,
+        "ops": "own",
+        "expected_offsets": [
+          63,
+          74,
+          103,
+          104,
+          160,
+          161,
+          250,
+          251
+        ],
+        "unexpected": [
+          73
+        ],
+        "matches_r13": true
+      },
+      {
+        "item": "REV-MT10-B",
+        "target": 0,
+        "ops": "own",
+        "expected_offsets": [
+          27,
+          59,
+          60,
+          134,
+          135
+        ],
+        "unexpected": [],
+        "matches_r13": true
+      },
+      {
+        "item": "REV-MT10-B",
+        "target": 1,
+        "ops": "own",
+        "expected_offsets": [
+          59,
+          60,
+          134,
+          135
+        ],
+        "unexpected": [
+          27
+        ],
+        "matches_r13": true
+      }
+    ]
+  }
+}
