@@ -2794,7 +2794,9 @@ def _schedule_plan_item_dependencies(
             for target_index, target in enumerate(item.get("targets", []))
             if isinstance(target, Mapping)
             and (item.get("id"), target_index) not in covered
-            for resolved in [source_target(target)]
+            and target.get("operation_id") not in delegated_ids
+            for physical in _physical_target_views(target)
+            for resolved in [source_target(physical)]
             if resolved is not None
         ])
 
@@ -3407,46 +3409,53 @@ def apply_plan(
                 continue
             if target.get("operation_id") in delegated_operation_ids:
                 continue
-            edit = {
-                "find": target["find"], "replace": target["replace"],
-                "action": target.get("action", "replace"),
-                "anchor_text": target.get("anchor_text"),
-                "position": target.get("position"),
-                "inserted_text": target.get("inserted_text"),
-                "inserted_format_map": copy.deepcopy(target.get("inserted_format_map")),
-                "part": target.get("part", "word/document.xml"),
-                "revision_item_id": item["id"], "reviewer": item["reviewer"],
-                "target_id": target.get("target_id", f"{item['id']}:{target_index}"),
-                "supersedes_target_ids": list(target.get("supersedes_target_ids", [])),
-                "repair_class": target.get("repair_class"),
-                "document": target["document"], "location": target.get("location", ""),
-                "operation_id": target.get("operation_id"),
-                "source_comment_ids": list(target.get("source_comment_ids", [])),
-                "instruction_requirement_ids": list(target.get("instruction_requirement_ids", [])),
-                "author_decision_ref": target.get("author_decision_ref"),
-                "location_phrase": target.get("location_phrase"),
-                "target_index": target_index,
-                "authorized_change": target.get("authorized_change"),
-                "protected_spans": list(target.get("protected_spans", [])),
-                "replacement_format_map": list(target.get("replacement_format_map", []))
-                    if target.get("replacement_format_map") is not None else None,
-                "allow_format_flatten": bool(target.get("allow_format_flatten", False)),
-                "auto_inherit_format_map": bool(target.get("auto_inherit_format_map", False)),
-                "two_pass": bool(target.get("two_pass", False)),
-                "allow_two_pass_overlap": bool(target.get("allow_two_pass_overlap", False)),
-                "revision_scoped_format_change": bool(target.get("revision_scoped_format_change", False)),
-                "format_authorization": target.get("format_authorization"),
-                "format_operations": list(target.get("format_operations", [])),
-                "target_ref": target.get("target_ref"),
-                "target_identity_mode": target.get("target_identity_mode"),
-                "source_sha256": target.get("source_sha256"),
-            }
-            if "p_idx" in target: edit["p_idx"] = target["p_idx"]
-            scoped_ops = _scoped_format_operations(plan, item["id"], target_index, target)
-            edit["authorized_ranges"] = authorized_ranges_from_format_operations(
-                scoped_ops, str(target.get("replace", ""))
-            )
-            grouped[(target["input_file"], target["output_file"])].append(edit)
+            for physical in _physical_target_views(target):
+                edit = {
+                    "find": physical["find"], "replace": physical["replace"],
+                    "action": physical.get("action", "replace"),
+                    "anchor_text": physical.get("anchor_text"),
+                    "position": physical.get("position"),
+                    "inserted_text": physical.get("inserted_text"),
+                    "inserted_format_map": copy.deepcopy(physical.get("inserted_format_map")),
+                    "part": physical.get("part", "word/document.xml"),
+                    "revision_item_id": item["id"], "reviewer": item["reviewer"],
+                    "target_id": target.get("target_id", f"{item['id']}:{target_index}"),
+                    "supersedes_target_ids": list(target.get("supersedes_target_ids", [])),
+                    "repair_class": target.get("repair_class"),
+                    "document": physical["document"], "location": physical.get("location", ""),
+                    "operation_id": physical.get("operation_id"),
+                    "source_comment_ids": list(physical.get("source_comment_ids", [])),
+                    "instruction_requirement_ids": list(physical.get("instruction_requirement_ids", [])),
+                    "author_decision_ref": physical.get("author_decision_ref"),
+                    "location_phrase": physical.get("location_phrase"),
+                    "target_index": target_index,
+                    "authorized_change": physical.get("authorized_change"),
+                    "protected_spans": list(physical.get("protected_spans", [])),
+                    "replacement_format_map": list(physical.get("replacement_format_map", []))
+                        if physical.get("replacement_format_map") is not None else None,
+                    "allow_format_flatten": bool(physical.get("allow_format_flatten", False)),
+                    "auto_inherit_format_map": bool(physical.get("auto_inherit_format_map", False)),
+                    "two_pass": bool(physical.get("two_pass", False)),
+                    "allow_two_pass_overlap": bool(physical.get("allow_two_pass_overlap", False)),
+                    "revision_scoped_format_change": bool(physical.get("revision_scoped_format_change", False)),
+                    "format_authorization": physical.get("format_authorization"),
+                    "format_operations": list(physical.get("format_operations", [])),
+                    "target_ref": physical.get("target_ref"),
+                    "target_identity_mode": physical.get("target_identity_mode"),
+                    "source_sha256": physical.get("source_sha256"),
+                }
+                if "p_idx" in physical:
+                    edit["p_idx"] = physical["p_idx"]
+                scoped_ops = _scoped_format_operations(plan, item["id"], target_index, physical)
+                edit["authorized_ranges"] = authorized_ranges_from_format_operations(
+                    scoped_ops, str(physical.get("replace", ""))
+                )
+                scoped_alignments = _scoped_script_alignments(
+                    scoped_ops, replacement=str(physical.get("replace", ""))
+                )
+                if scoped_alignments:
+                    edit["script_alignments"] = scoped_alignments
+                grouped[(physical["input_file"], physical["output_file"])].append(edit)
     outputs = [str(Path(out).expanduser().resolve()) for _, out in grouped]
     inputs = [str(Path(inp).expanduser().resolve()) for inp, _ in grouped]
     if len(outputs) != len(set(outputs)): raise ValueError("Different input groups cannot write to the same output.")
