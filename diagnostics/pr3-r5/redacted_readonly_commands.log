@@ -1,0 +1,56 @@
+R5 root-cause investigation — redacted read-only command log
+============================================================
+
+Baseline
+  GitHub API GET pulls/3 -> open, draft=true, merged=false, head 5c9c49d..., base abf5a7f...
+  R4 report local SHA = D4321AC68490432277EBCF0C7D0C7B3C4367334F45AEDC2B518CBBBF51D03839
+  R4 minimal evidence SHA = C095F33546F4A6DA6E26302FB74E0268F1A1819D0A21A3EAA810B9B9C7526518
+  R4 SHA audit SHA = A2BE0C863CD42C0528CA4DC5DD07CF7C51B297E8B0FC076D9F2285073D67380E
+  R4 commands log SHA = 9F3367531228EE4477B5B3BE00952896D07499352AA5ED8D7A08988F252E5A80
+  R5 worktree repo_pr3_rootcause_r5 @ 5c9c49d, clean.
+
+Lineage (read-only)
+  intents.json / revision_plan.json / revision_plan.preflight.json /
+  revision_plan.instruction_authorized.json all contain identical MT10-B map:
+    9 segments; segment [27,28) source_offset=26; canonical map SHA 673fdb6ab45f...
+  Preserved earlier plans:
+    failed_authorization_01 / _02 -> [27,28) source_offset=27 (canonical 7cc44d5526a9...)
+    failed_authorization_03, failed_cycle_5, failed_cycle_6 -> source_offset=26 (canonical 673fdb6ab45f...)
+  tools/fix_script_maps.py SHA = 7b83d59f3f455c438531bb995b04b4f6379e520ce53bce9ce233d4275de575f8
+  Round_01/logs/07a_fix_script_maps.log line:
+    ('REV-MT10-B', 27, 28, 'subscript', 27, 26)
+  Rule at fix_script_maps.py:86 -> nearest plain source offset by (abs(k - offset), k); tie -> smaller k = 26.
+
+Original DOCX run recomputation (read-only)
+  p_idx=28, find starts at paragraph offset 135.
+  source_offset 26 -> find char 'H', run ordinal 5, offsets [135,162), vertAlign absent (plain).
+  source_offset 27 -> find char '2', run ordinal 6, offsets [162,163), vertAlign=subscript.
+  replacement[27] == '2' aligns to find[27] == '2' under difflib equal block.
+  Node counts in paragraph: w:r=49, w:t=49, w:rPr=50, w:vertAlign=9, w:pPr=1;
+    w:tab/br/instrText/hyperlink/bookmark/proofErr/ins/del/fldChar all 0.
+  No non-BMP chars in find: Python code-point offsets == UTF-16 code-unit offsets here.
+  Output: PR3_ROOTCAUSE_R5/source_run_map.json
+
+Synthetic minimal reproducer (R5/temp only; no real DOCX/Apply)
+  mapped_script_alignments(real find/replace/map, source_offset 26) -> {}
+  same with segment rewritten to source_offset 27 -> {27: 'subscript'}
+  synthetic map anchored to plain H (offset 0) -> inserted H2O 2 baseline; expected_script_tokens=[]; Verify PASS
+  synthetic map anchored to subscript 2 (offset 1) -> inserted H2O 2 subscript at output offset 13 only;
+    expected_script_tokens=[{offset:13,vertAlign:'subscript'}]; Verify PASS; no spread
+  Output: PR3_ROOTCAUSE_R5/minimal_repro.json
+
+Code semantics inspected (HEAD 5c9c49d)
+  plan_compiler.py:711-731 explicit/auto replacement_format_map branches
+  document_engine.py:606-730 validate_replacement_format_map (structure/range/flags only)
+  document_engine.py:774-878 build_auto_replacement_format_map
+  document_engine.py:923-1014 mapped_script_alignments (Run-provenance gate)
+  document_engine.py:1016-1135 _script_token_recovery
+  document_engine.py:1136-1232 _build_mapped_insert_runs
+  document_engine.py:2026-2100 validate_replacement_format_map_in_paragraph
+  co_reviewer_cli.py:3389-3424 _independent_script_expectation
+  co_reviewer_cli.py:3571-... verify_script_integrity
+  co_reviewer_cli.py:4189-4513 _verify_paragraph_format_integrity / append_expected_segment
+  final_gate.py:363... evaluate_final_gate
+
+Conclusion: ROOT CAUSE FOUND. First bad state = fix_script_maps.py retargeting [27,28) from 27 to 26.
+No code, Plan, receipt, DOCX, R4 artifact or production repo was modified. No Apply/Verify/Gate rerun.

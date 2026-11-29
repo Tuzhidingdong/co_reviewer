@@ -1,0 +1,137 @@
+{
+  "target": "REV-MT10-B",
+  "replacement_offset_of_interest": 27,
+  "rows": [
+    {
+      "step": "intents_current",
+      "file": "Round_01/intents.json",
+      "file_sha256": "8a347990bdb17acee23d9ac15477a8ed683137463cb710bd829ccac2d8249bf1",
+      "map_canonical_sha256": "673fdb6ab45f1d369030e389582466339baba08353cc56cfe9516e2ff5868822",
+      "segments": 9,
+      "segment_for_replacement_27": {
+        "replacement_start": 27,
+        "replacement_end": 28,
+        "source_offset": 26
+      },
+      "offset_selected": 26
+    },
+    {
+      "step": "plan_compiled_current",
+      "file": "Round_01/revision_plan.json",
+      "file_sha256": "a99961de14dcbad6e6e95999ad8a726a35d7b8e139367255bc043a4fba692508",
+      "map_canonical_sha256": "673fdb6ab45f1d369030e389582466339baba08353cc56cfe9516e2ff5868822",
+      "segments": 9,
+      "segment_for_replacement_27": {
+        "replacement_start": 27,
+        "replacement_end": 28,
+        "source_offset": 26
+      },
+      "offset_selected": 26
+    },
+    {
+      "step": "plan_preflighted_current",
+      "file": "Round_01/revision_plan.preflight.json",
+      "file_sha256": "27bde6b1f6a592a30fbd22c1d4888bebbef304823272e0d9ccd42aa90b83443b",
+      "map_canonical_sha256": "673fdb6ab45f1d369030e389582466339baba08353cc56cfe9516e2ff5868822",
+      "segments": 9,
+      "segment_for_replacement_27": {
+        "replacement_start": 27,
+        "replacement_end": 28,
+        "source_offset": 26
+      },
+      "offset_selected": 26
+    },
+    {
+      "step": "plan_authorized_current",
+      "file": "Round_01/revision_plan.instruction_authorized.json",
+      "file_sha256": "2393946658bd34f78957939abaae488f1992557832f9a770aaef8b8fab4fc600",
+      "map_canonical_sha256": "673fdb6ab45f1d369030e389582466339baba08353cc56cfe9516e2ff5868822",
+      "segments": 9,
+      "segment_for_replacement_27": {
+        "replacement_start": 27,
+        "replacement_end": 28,
+        "source_offset": 26
+      },
+      "offset_selected": 26
+    },
+    {
+      "step": "cycle1_failed_authorization_01",
+      "file": "Round_01/evidence/failed_authorization_01/revision_plan.instruction_authorized.json",
+      "file_sha256": "c38f0d2b1143c4b5ef9466a77af1ade57f4f09fcfb688acfc60725ba647cdde9",
+      "map_canonical_sha256": "7cc44d5526a9650eeac26ba04ede6375661df902d0e8c3eac880a4403951329d",
+      "segments": 9,
+      "segment_for_replacement_27": {
+        "replacement_start": 27,
+        "replacement_end": 28,
+        "source_offset": 27
+      },
+      "offset_selected": 27
+    },
+    {
+      "step": "cycle2_failed_authorization_02",
+      "file": "Round_01/evidence/failed_authorization_02/revision_plan.instruction_authorized.json",
+      "file_sha256": "c38f0d2b1143c4b5ef9466a77af1ade57f4f09fcfb688acfc60725ba647cdde9",
+      "map_canonical_sha256": "7cc44d5526a9650eeac26ba04ede6375661df902d0e8c3eac880a4403951329d",
+      "segments": 9,
+      "segment_for_replacement_27": {
+        "replacement_start": 27,
+        "replacement_end": 28,
+        "source_offset": 27
+      },
+      "offset_selected": 27
+    },
+    {
+      "step": "cycle3_failed_authorization_03",
+      "file": "Round_01/evidence/failed_authorization_03/revision_plan.instruction_authorized.json",
+      "file_sha256": "de53863c69a16970d331dd29ddee4d3eceeeb6c274fa6cd2f62a37d571922f23",
+      "map_canonical_sha256": "673fdb6ab45f1d369030e389582466339baba08353cc56cfe9516e2ff5868822",
+      "segments": 9,
+      "segment_for_replacement_27": {
+        "replacement_start": 27,
+        "replacement_end": 28,
+        "source_offset": 26
+      },
+      "offset_selected": 26
+    },
+    {
+      "step": "cycle5_failed_cycle_5",
+      "file": "Round_01/evidence/failed_cycle_5/revision_plan.instruction_authorized.json",
+      "file_sha256": "ae0b2197e0a44f82f946cf207bbee00d07c94f89873481e88fdc29234a1a417a",
+      "map_canonical_sha256": "673fdb6ab45f1d369030e389582466339baba08353cc56cfe9516e2ff5868822",
+      "segments": 9,
+      "segment_for_replacement_27": {
+        "replacement_start": 27,
+        "replacement_end": 28,
+        "source_offset": 26
+      },
+      "offset_selected": 26
+    },
+    {
+      "step": "cycle6_failed_cycle_6",
+      "file": "Round_01/evidence/failed_cycle_6/revision_plan.instruction_authorized.json",
+      "file_sha256": "cfdb2a3158b8e10614cc1d92b5e3ad9c32919cf1edd8faf47b5316dab204dd27",
+      "map_canonical_sha256": "673fdb6ab45f1d369030e389582466339baba08353cc56cfe9516e2ff5868822",
+      "segments": 9,
+      "segment_for_replacement_27": {
+        "replacement_start": 27,
+        "replacement_end": 28,
+        "source_offset": 26
+      },
+      "offset_selected": 26
+    }
+  ],
+  "earliest_preserved_correct": [
+    "cycle1_failed_authorization_01",
+    "cycle2_failed_authorization_02"
+  ],
+  "earliest_preserved_bad": [
+    "intents_current"
+  ],
+  "first_bad_writer_evidence": {
+    "script": "tools/fix_script_maps.py",
+    "script_sha256": "7b83d59f3f455c438531bb995b04b4f6379e520ce53bce9ce233d4275de575f8",
+    "log": "Round_01/logs/07a_fix_script_maps.log",
+    "log_line": "('REV-MT10-B', 27, 28, 'subscript', 27, 26)",
+    "rule": "source_offset replaced by nearest plain source offset when source Run carries vertAlign"
+  }
+}

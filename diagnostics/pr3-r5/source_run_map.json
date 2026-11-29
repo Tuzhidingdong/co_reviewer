@@ -1,0 +1,624 @@
+{
+  "docx_sha256": "2c7f55b85721f1f73acf300e25367bdcc202e25f9ad3feb3e5cf0205c0dfa051",
+  "p_idx": 28,
+  "paragraph_visible_len": 1178,
+  "find_start_in_paragraph": 135,
+  "find_len": 167,
+  "replace_len": 167,
+  "runs": [
+    {
+      "ordinal": 0,
+      "start": 0,
+      "end": 7,
+      "text_len": 7,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 1,
+      "start": 7,
+      "end": 29,
+      "text_len": 22,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 2,
+      "start": 29,
+      "end": 76,
+      "text_len": 47,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 3,
+      "start": 76,
+      "end": 134,
+      "text_len": 58,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 4,
+      "start": 134,
+      "end": 135,
+      "text_len": 1,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 5,
+      "start": 135,
+      "end": 162,
+      "text_len": 27,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 6,
+      "start": 162,
+      "end": 163,
+      "text_len": 1,
+      "vertAlign": "subscript"
+    },
+    {
+      "ordinal": 7,
+      "start": 163,
+      "end": 194,
+      "text_len": 31,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 8,
+      "start": 194,
+      "end": 196,
+      "text_len": 2,
+      "vertAlign": "superscript"
+    },
+    {
+      "ordinal": 9,
+      "start": 196,
+      "end": 266,
+      "text_len": 70,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 10,
+      "start": 266,
+      "end": 269,
+      "text_len": 3,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 11,
+      "start": 269,
+      "end": 271,
+      "text_len": 2,
+      "vertAlign": "superscript"
+    },
+    {
+      "ordinal": 12,
+      "start": 271,
+      "end": 296,
+      "text_len": 25,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 13,
+      "start": 296,
+      "end": 297,
+      "text_len": 1,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 14,
+      "start": 297,
+      "end": 298,
+      "text_len": 1,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 15,
+      "start": 298,
+      "end": 299,
+      "text_len": 1,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 16,
+      "start": 299,
+      "end": 300,
+      "text_len": 1,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 17,
+      "start": 300,
+      "end": 301,
+      "text_len": 1,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 18,
+      "start": 301,
+      "end": 303,
+      "text_len": 2,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 19,
+      "start": 303,
+      "end": 349,
+      "text_len": 46,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 20,
+      "start": 349,
+      "end": 365,
+      "text_len": 16,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 21,
+      "start": 365,
+      "end": 367,
+      "text_len": 2,
+      "vertAlign": "superscript"
+    },
+    {
+      "ordinal": 22,
+      "start": 367,
+      "end": 375,
+      "text_len": 8,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 23,
+      "start": 375,
+      "end": 425,
+      "text_len": 50,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 24,
+      "start": 425,
+      "end": 427,
+      "text_len": 2,
+      "vertAlign": "superscript"
+    },
+    {
+      "ordinal": 25,
+      "start": 427,
+      "end": 441,
+      "text_len": 14,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 26,
+      "start": 441,
+      "end": 487,
+      "text_len": 46,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 27,
+      "start": 487,
+      "end": 488,
+      "text_len": 1,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 28,
+      "start": 488,
+      "end": 489,
+      "text_len": 1,
+      "vertAlign": "subscript"
+    },
+    {
+      "ordinal": 29,
+      "start": 489,
+      "end": 517,
+      "text_len": 28,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 30,
+      "start": 517,
+      "end": 518,
+      "text_len": 1,
+      "vertAlign": "subscript"
+    },
+    {
+      "ordinal": 31,
+      "start": 518,
+      "end": 520,
+      "text_len": 2,
+      "vertAlign": "superscript"
+    },
+    {
+      "ordinal": 32,
+      "start": 520,
+      "end": 552,
+      "text_len": 32,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 33,
+      "start": 552,
+      "end": 553,
+      "text_len": 1,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 34,
+      "start": 553,
+      "end": 554,
+      "text_len": 1,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 35,
+      "start": 554,
+      "end": 555,
+      "text_len": 1,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 36,
+      "start": 555,
+      "end": 556,
+      "text_len": 1,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 37,
+      "start": 556,
+      "end": 557,
+      "text_len": 1,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 38,
+      "start": 557,
+      "end": 700,
+      "text_len": 143,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 39,
+      "start": 700,
+      "end": 802,
+      "text_len": 102,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 40,
+      "start": 802,
+      "end": 804,
+      "text_len": 2,
+      "vertAlign": "superscript"
+    },
+    {
+      "ordinal": 41,
+      "start": 804,
+      "end": 849,
+      "text_len": 45,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 42,
+      "start": 849,
+      "end": 853,
+      "text_len": 4,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 43,
+      "start": 853,
+      "end": 900,
+      "text_len": 47,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 44,
+      "start": 900,
+      "end": 901,
+      "text_len": 1,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 45,
+      "start": 901,
+      "end": 919,
+      "text_len": 18,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 46,
+      "start": 919,
+      "end": 920,
+      "text_len": 1,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 47,
+      "start": 920,
+      "end": 1177,
+      "text_len": 257,
+      "vertAlign": null
+    },
+    {
+      "ordinal": 48,
+      "start": 1177,
+      "end": 1178,
+      "text_len": 1,
+      "vertAlign": null
+    }
+  ],
+  "find_char_map_0_35": [
+    {
+      "find_offset": 0,
+      "run_ordinal": 5,
+      "vertAlign": null,
+      "kind": "letter_or_punct"
+    },
+    {
+      "find_offset": 1,
+      "run_ordinal": 5,
+      "vertAlign": null,
+      "kind": "letter_or_punct"
+    },
+    {
+      "find_offset": 2,
+      "run_ordinal": 5,
+      "vertAlign": null,
+      "kind": "letter_or_punct"
+    },
+    {
+      "find_offset": 3,
+      "run_ordinal": 5,
+      "vertAlign": null,
+      "kind": "space"
+    },
+    {
+      "find_offset": 4,
+      "run_ordinal": 5,
+      "vertAlign": null,
+      "kind": "letter_or_punct"
+    },
+    {
+      "find_offset": 5,
+      "run_ordinal": 5,
+      "vertAlign": null,
+      "kind": "letter_or_punct"
+    },
+    {
+      "find_offset": 6,
+      "run_ordinal": 5,
+      "vertAlign": null,
+      "kind": "letter_or_punct"
+    },
+    {
+      "find_offset": 7,
+      "run_ordinal": 5,
+      "vertAlign": null,
+      "kind": "letter_or_punct"
+    },
+    {
+      "find_offset": 8,
+      "run_ordinal": 5,
+      "vertAlign": null,
+      "kind": "letter_or_punct"
+    },
+    {
+      "find_offset": 9,
+      "run_ordinal": 5,
+      "vertAlign": null,
+      "kind": "space"
+    },
+    {
+      "find_offset": 10,
+      "run_ordinal": 5,
+      "vertAlign": null,
+      "kind": "letter_or_punct"
+    },
+    {
+      "find_offset": 11,
+      "run_ordinal": 5,
+      "vertAlign": null,
+      "kind": "letter_or_punct"
+    },
+    {
+      "find_offset": 12,
+      "run_ordinal": 5,
+      "vertAlign": null,
+      "kind": "letter_or_punct"
+    },
+    {
+      "find_offset": 13,
+      "run_ordinal": 5,
+      "vertAlign": null,
+      "kind": "letter_or_punct"
+    },
+    {
+      "find_offset": 14,
+      "run_ordinal": 5,
+      "vertAlign": null,
+      "kind": "letter_or_punct"
+    },
+    {
+      "find_offset": 15,
+      "run_ordinal": 5,
+      "vertAlign": null,
+      "kind": "letter_or_punct"
+    },
+    {
+      "find_offset": 16,
+      "run_ordinal": 5,
+      "vertAlign": null,
+      "kind": "letter_or_punct"
+    },
+    {
+      "find_offset": 17,
+      "run_ordinal": 5,
+      "vertAlign": null,
+      "kind": "space"
+    },
+    {
+      "find_offset": 18,
+      "run_ordinal": 5,
+      "vertAlign": null,
+      "kind": "letter_or_punct"
+    },
+    {
+      "find_offset": 19,
+      "run_ordinal": 5,
+      "vertAlign": null,
+      "kind": "letter_or_punct"
+    },
+    {
+      "find_offset": 20,
+      "run_ordinal": 5,
+      "vertAlign": null,
+      "kind": "letter_or_punct"
+    },
+    {
+      "find_offset": 21,
+      "run_ordinal": 5,
+      "vertAlign": null,
+      "kind": "letter_or_punct"
+    },
+    {
+      "find_offset": 22,
+      "run_ordinal": 5,
+      "vertAlign": null,
+      "kind": "space"
+    },
+    {
+      "find_offset": 23,
+      "run_ordinal": 5,
+      "vertAlign": null,
+      "kind": "letter_or_punct"
+    },
+    {
+      "find_offset": 24,
+      "run_ordinal": 5,
+      "vertAlign": null,
+      "kind": "letter_or_punct"
+    },
+    {
+      "find_offset": 25,
+      "run_ordinal": 5,
+      "vertAlign": null,
+      "kind": "space"
+    },
+    {
+      "find_offset": 26,
+      "run_ordinal": 5,
+      "vertAlign": null,
+      "kind": "letter_or_punct"
+    },
+    {
+      "find_offset": 27,
+      "run_ordinal": 6,
+      "vertAlign": "subscript",
+      "kind": "digit"
+    },
+    {
+      "find_offset": 28,
+      "run_ordinal": 7,
+      "vertAlign": null,
+      "kind": "letter_or_punct"
+    },
+    {
+      "find_offset": 29,
+      "run_ordinal": 7,
+      "vertAlign": null,
+      "kind": "letter_or_punct"
+    },
+    {
+      "find_offset": 30,
+      "run_ordinal": 7,
+      "vertAlign": null,
+      "kind": "space"
+    },
+    {
+      "find_offset": 31,
+      "run_ordinal": 7,
+      "vertAlign": null,
+      "kind": "letter_or_punct"
+    },
+    {
+      "find_offset": 32,
+      "run_ordinal": 7,
+      "vertAlign": null,
+      "kind": "letter_or_punct"
+    },
+    {
+      "find_offset": 33,
+      "run_ordinal": 7,
+      "vertAlign": null,
+      "kind": "letter_or_punct"
+    },
+    {
+      "find_offset": 34,
+      "run_ordinal": 7,
+      "vertAlign": null,
+      "kind": "letter_or_punct"
+    },
+    {
+      "find_offset": 35,
+      "run_ordinal": 7,
+      "vertAlign": null,
+      "kind": "letter_or_punct"
+    }
+  ],
+  "source_offset_26": {
+    "run": {
+      "ordinal": 5,
+      "start": 135,
+      "end": 162,
+      "text_len": 27,
+      "prefix": "The H–O–H be",
+      "vertAlign": null
+    }
+  },
+  "source_offset_27": {
+    "run": {
+      "ordinal": 6,
+      "start": 162,
+      "end": 163,
+      "text_len": 1,
+      "prefix": "2",
+      "vertAlign": "subscript"
+    }
+  },
+  "replacement_27_28": {
+    "aligned_source_find_offset": 27
+  },
+  "node_tag_counts": {
+    "r": 49,
+    "t": 49,
+    "delText": 0,
+    "rPr": 50,
+    "vertAlign": 9,
+    "pPr": 1,
+    "tab": 0,
+    "br": 0,
+    "instrText": 0,
+    "hyperlink": 0,
+    "bookmarkStart": 0,
+    "bookmarkEnd": 0,
+    "proofErr": 0,
+    "ins": 0,
+    "del": 0,
+    "fldChar": 0
+  },
+  "non_bmp_codepoints_in_find": 0,
+  "note": "Python str offsets are Unicode code points; no non-BMP chars in find, so code-point indices equal UTF-16 code-unit indices here.",
+  "difflib_non_equal_opcodes": [
+    [
+      "replace",
+      164,
+      165,
+      164,
+      165
+    ]
+  ],
+  "redaction_note": "Run ordinals, offsets and vertAlign only; no paragraph text published."
+}
