@@ -3636,12 +3636,10 @@ def verify_script_integrity(
             word_end = start + len(norm_token)
             while word_end < len(replacement) and not replacement[word_end].isspace():
                 word_end += 1
-            # A scoped superscript/subscript operation refines the script extent
-            # inside the containing word. A baseline restoration only clears its
-            # exact token; other script tokens in the word remain preserved.
-            if alignment != "baseline":
-                for offset in range(word_start, word_end):
-                    expected_by_offset.pop(offset, None)
+            # A scoped operation refines only its exact token. Source-Run
+            # alignments derived from replacement_format_map remain expected
+            # on adjacent characters in the same word; an explicit operation
+            # must not erase those independent mapped expectations.
             for i in range(start, start + len(norm_token)):
                 if not replacement[i].isspace():
                     expected_by_offset[i] = alignment
@@ -3769,13 +3767,11 @@ def verify_character_format_integrity(
     target: Mapping[str, Any],
     authorized_format_operations: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Independent character-level italic/bold/script integrity audit.
+    """Independent character-level bold/italic integrity audit.
 
-    Expectations are derived from the ORIGINAL document and the exact source
-    character correspondence, refined only by explicitly scoped FormatChange
-    operations. The Apply-written replacement_format_map is never used as the
-    source of truth. Both the Marked (accepted) view and the Clean view of the
-    actual output DOCX are inspected.
+    Superscript and subscript are exclusively audited by verify_script_integrity,
+    which receives the validated source-Run mapping and explicit script operations.
+    This gate checks non-script character formatting in both Marked and Clean views.
     """
     result: dict[str, Any] = {
         "checked": False,
@@ -3831,21 +3827,8 @@ def verify_character_format_integrity(
         result["unverified"].append("source anchor is not unique in the original paragraph")
         return result
 
-    # Source-inherited script is audited by the existing script_integrity gate.
-    # This full-format gate derives script expectations only from explicit
-    # scoped FormatChanges and Unicode script characters in the replacement.
-    # When an author format contract exists, script is authoritative only if
-    # that contract requires it. Source-inherited script alone must not make a
-    # wrong script token pass.
-    source_script_allowed = set() if target.get("format_operation_contract") else {
-        offset for offset, flags in enumerate(expected_flags)
-        if flags.intersection({"superscript", "subscript"})
-    }
-    script_allowed = set(source_script_allowed)
-    expected_flags = [
-        frozenset(flag for flag in flags if flag not in {"superscript", "subscript"})
-        for flags in expected_flags
-    ]
+    # Script alignment is deliberately excluded here and checked by the
+    # independent script_integrity gate using the validated source-Run map.
     ops = [op for op in (authorized_format_operations or target.get("format_operations") or [])
            if isinstance(op, dict)]
     all_ops = list(ops)
@@ -3888,43 +3871,6 @@ def verify_character_format_integrity(
                     else:
                         flags.discard(name)
                     expected_flags[offset] = frozenset(flags)
-            alignment = properties.get("vertAlign")
-            if alignment not in {"baseline", "superscript", "subscript"}:
-                continue
-            word_start = start
-            while word_start > 0 and not replacement[word_start - 1].isspace():
-                word_start -= 1
-            word_end = start + len(token)
-            while word_end < len(replacement) and not replacement[word_end].isspace():
-                word_end += 1
-            if alignment != "baseline":
-                for offset in range(word_start, word_end):
-                    expected_flags[offset] = frozenset(
-                        flag for flag in expected_flags[offset]
-                        if flag not in {"superscript", "subscript"})
-            for offset in range(start, start + len(token)):
-                if replacement[offset].isspace():
-                    continue
-                flags = set(expected_flags[offset])
-                flags.discard("superscript")
-                flags.discard("subscript")
-                if alignment in {"superscript", "subscript"}:
-                    flags.add(alignment)
-                    script_allowed.add(offset)
-                else:
-                    script_allowed.discard(offset)
-                expected_flags[offset] = frozenset(flags)
-
-    for offset, character in enumerate(replacement):
-        try:
-            script = _script_character(character)
-        except ValueError:
-            script = None
-        if script:
-            flags = set(expected_flags[offset])
-            flags.add(script[0])
-            expected_flags[offset] = frozenset(flags)
-            script_allowed.add(offset)
 
     for label, paragraph in (("marked", marked_paragraph), ("clean", clean_paragraph)):
         if paragraph is None:
@@ -3955,12 +3901,11 @@ def verify_character_format_integrity(
             run_cursor += len(run_text)
         for offset in range(len(output_replacement)):
             result["checked_characters"] += 1
-            expected = set(expected_flags[offset])
-            observed = actual[offset]
-            if offset in script_allowed:
-                expected.update(
-                    flag for flag in observed
-                    if flag in {"superscript", "subscript"})
+            expected = set(expected_flags[offset]).difference({"superscript", "subscript"})
+            observed = frozenset(
+                flag for flag in actual[offset]
+                if flag not in {"superscript", "subscript"}
+            )
             if expected == observed:
                 continue
             result["violations"].append({
@@ -4515,28 +4460,95 @@ def _verify_paragraph_format_integrity(
     }
 
 
+def _linked_script_source_target(
+    plan: Mapping[str, Any],
+    item_id: str,
+    target_index: int,
+    target: Mapping[str, Any],
+) -> Mapping[str, Any]:
+    """Resolve a format-only target to its unique source-backed prose target.
+
+    A format-only target has find == replace, so it cannot independently
+    reconstruct source-Run script inheritance. Prefer its explicit
+    applies_to_target_index binding; retain a narrow legacy fallback only
+    when exactly one same-paragraph prose target produces the same text.
+    """
+    find = target.get("find")
+    replacement = target.get("replace")
+    if not isinstance(find, str) or not isinstance(replacement, str) or find != replacement:
+        return target
+
+    items = [
+        item for item in plan.get("revision_items", [])
+        if isinstance(item, Mapping) and item.get("id") == item_id
+    ]
+    if len(items) != 1:
+        return target
+    targets = items[0].get("targets", [])
+    if not isinstance(targets, list):
+        return target
+
+    def same_scope(candidate: Any) -> bool:
+        return (
+            isinstance(candidate, Mapping)
+            and isinstance(candidate.get("find"), str)
+            and candidate.get("find") != candidate.get("replace")
+            and candidate.get("replace") == replacement
+            and candidate.get("document") == target.get("document")
+            and candidate.get("part", "word/document.xml")
+                == target.get("part", "word/document.xml")
+            and candidate.get("p_idx") == target.get("p_idx")
+        )
+
+    binding = target.get("applies_to_target_index")
+    if isinstance(binding, int) and not isinstance(binding, bool):
+        if 0 <= binding < len(targets) and same_scope(targets[binding]):
+            return targets[binding]
+        return target
+
+    candidates = [candidate for candidate in targets if same_scope(candidate)]
+    return candidates[0] if len(candidates) == 1 else target
+
+
 def _verify_inserted_script_scope(
     inserted_runs: list[ET.Element],
     inserted_text: str,
     format_operations: Any,
-    inherited_alignments: dict[int, str] | None = None,
+    inherited_alignments: Mapping[int, str] | None = None,
 ) -> dict[str, Any]:
-    """Verify that inserted superscript/subscript characters stay inside authorized targets."""
+    """Verify inserted script formatting against source-Run inheritance and explicit operations."""
     if not isinstance(format_operations, list):
         return {"passed": False, "checked": True, "errors": ["format_operations must be an array."]}
+
+    expected_by_offset: dict[int, str] = {}
+    errors: list[str] = []
+    if inherited_alignments is not None:
+        if not isinstance(inherited_alignments, Mapping):
+            errors.append("inherited_alignments must be a character-offset mapping.")
+        else:
+            for offset, alignment in inherited_alignments.items():
+                if (
+                    not isinstance(offset, int) or isinstance(offset, bool)
+                    or not 0 <= offset < len(inserted_text)
+                    or alignment not in {"superscript", "subscript"}
+                ):
+                    errors.append("inherited_alignments contains an invalid offset or script alignment.")
+                    continue
+                expected_by_offset[offset] = alignment
+
     script_operations = []
     for index, operation in enumerate(format_operations):
         if not isinstance(operation, dict):
             return {"passed": False, "checked": True, "errors": [f"format_operations[{index}] is malformed."]}
         properties = operation.get("properties")
         alignment = properties.get("vertAlign") if isinstance(properties, dict) else None
-        if alignment in {"superscript", "subscript"}:
+        if alignment in {"baseline", "superscript", "subscript"}:
             script_operations.append((index, operation, alignment))
-    if not script_operations:
+
+    if not script_operations and not expected_by_offset and not errors:
         return {"passed": True, "checked": False, "errors": []}
 
-    expected_by_offset: dict[int, str] = {}
-    errors: list[str] = []
+    explicit_by_offset: dict[int, str] = {}
     for index, operation, alignment in script_operations:
         token = operation.get("find")
         if not isinstance(token, str) or not token:
@@ -4565,10 +4577,17 @@ def _verify_inserted_script_scope(
             errors.append(f"format_operations[{index}] scope does not select its declared script token.")
             continue
         for offset in range(start, start + len(token)):
-            prior = expected_by_offset.get(offset)
+            prior = explicit_by_offset.get(offset)
             if prior is not None and prior != alignment:
                 errors.append(f"Conflicting script FormatChange operations overlap at inserted offset {offset}.")
-            expected_by_offset[offset] = alignment
+                continue
+            explicit_by_offset[offset] = alignment
+            if alignment == "baseline":
+                expected_by_offset.pop(offset, None)
+            else:
+                # Explicit author-approved formatting refines only its exact
+                # token. It must not erase adjacent source-Run-derived script.
+                expected_by_offset[offset] = alignment
 
     actual_by_offset: list[str | None] = []
     actual_text_parts: list[str] = []
@@ -4595,7 +4614,13 @@ def _verify_inserted_script_scope(
                 errors.append(
                     f"Unrequested {actual} formatting at inserted offset {offset} ({inserted_text[offset:offset + 24]!r})."
                 )
-    return {"passed": not errors, "checked": True, "errors": errors}
+    return {
+        "passed": not errors,
+        "checked": True,
+        "inherited_script_characters": len(inherited_alignments or {}),
+        "explicit_script_characters": len(explicit_by_offset),
+        "errors": errors,
+    }
 
 
 def verify_apply_report(
@@ -5076,13 +5101,31 @@ def verify_apply_report(
                     )
                 else:
                     native_script_format_preserved = True
+                script_source_target = _linked_script_source_target(
+                    plan, item_id, target_index, target,
+                )
+                source_find = script_source_target.get("find", "")
+                source_replace = script_source_target.get("replace", "")
+                inherited_script_alignments = (
+                    _independent_script_expectation(
+                        source_paragraph,
+                        source_find,
+                        source_replace,
+                        part=str(script_source_target.get("part", part)),
+                        p_idx=script_source_target.get("p_idx", p_idx),
+                        format_map=script_source_target.get("replacement_format_map"),
+                    )
+                    if isinstance(source_find, str) and source_find
+                    and isinstance(source_replace, str)
+                    else {}
+                )
                 scoped_script_operations = []
                 if insert_id is not None:
                     for operation in scoped_ops:
                         properties = operation.get("properties")
                         if (
                             not isinstance(properties, dict)
-                            or properties.get("vertAlign") not in {"superscript", "subscript"}
+                            or properties.get("vertAlign") not in {"baseline", "superscript", "subscript"}
                         ):
                             continue
                         token = operation.get("find")
@@ -5096,6 +5139,7 @@ def verify_apply_report(
                         inserted_runs,
                         inserted,
                         scoped_script_operations,
+                        inherited_alignments=inherited_script_alignments,
                     )
                     if insert_id is not None
                     else {"passed": True, "checked": False, "errors": []}
@@ -5143,8 +5187,13 @@ def verify_apply_report(
                         clean_paragraph = clean_paras[output_p_idx]
                 except (OSError, KeyError, ValueError, TypeError):
                     clean_paragraph = None
+                script_integrity_target = dict(target)
+                for field in ("find", "replace", "replacement_format_map"):
+                    if field in script_source_target:
+                        script_integrity_target[field] = script_source_target.get(field)
                 script_integrity = verify_script_integrity(
-                    source_paragraphs[source_p_idx], paragraph, clean_paragraph, target,
+                    source_paragraphs[source_p_idx], paragraph, clean_paragraph,
+                    script_integrity_target,
                     authorized_format_operations=scoped_ops,
                 )
                 # Legacy hand-authored plans may place Pass-2 FormatChanges in
