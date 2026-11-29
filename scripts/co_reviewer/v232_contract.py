@@ -912,7 +912,7 @@ def extract_docx_reference_segments(path: str | Path) -> list[dict[str, Any]]:
                 run_text = "".join(node.text or "" for node in run.findall(".//w:t", NS)).strip()
                 if (vertical.get(qn("val")) if vertical is not None else None) != "superscript" or not run_text:
                     continue
-                if not re.fullmatch(r"[\\d,;–\\-]+", run_text):
+                if not re.fullmatch(r"[\d,;–\-]+", run_text):
                     continue
                 text_nodes = run.findall(".//w:t", NS)
                 if not text_nodes or any(node not in text_offsets for node in text_nodes):
