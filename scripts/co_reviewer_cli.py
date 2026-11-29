@@ -4974,6 +4974,7 @@ def verify_apply_report(
     results = []
     delegated_operation_ids = set(_reference_citation_delegations(plan))
     covered_prose_targets = _reference_citation_transaction_coverage(plan)
+    composite_targets = []
     expected_ref_set = (
         None if expected_target_refs is None
         else {(str(item_id), index) for item_id, index in expected_target_refs}
@@ -4990,7 +4991,28 @@ def verify_apply_report(
                 if (str(item.get("id")), index) in expected_ref_set
             ]
         item_id = item.get("id", "")
-        for target_index, target in pairs:
+        expanded_pairs = []
+        for logical_target_index, logical_target in pairs:
+            if (item_id, logical_target_index) in covered_prose_targets:
+                continue
+            if logical_target.get("operation_id") in delegated_operation_ids:
+                continue
+            physical_views = _physical_target_views(logical_target)
+            if len(physical_views) > 1:
+                composite = logical_target["reference_citation_composite"]
+                composite_targets.append({
+                    **copy.deepcopy(dict(composite)),
+                    "revision_item_id": item_id,
+                    "target_index": logical_target_index,
+                    "status": "composite_segments",
+                    "physical_operation_ids": [
+                        physical.get("operation_id") for physical in physical_views
+                    ],
+                })
+            expanded_pairs.extend(
+                (logical_target_index, physical) for physical in physical_views
+            )
+        for target_index, target in expanded_pairs:
             if (item_id, target_index) in covered_prose_targets:
                 continue
             if target.get("operation_id") in delegated_operation_ids:
@@ -5013,6 +5035,8 @@ def verify_apply_report(
                 ]
             result = {
                 "revision_item_id": item_id,
+                "target_index": target_index,
+                "operation_id": target.get("operation_id"),
                 "target_id": target.get("target_id", f"{item_id}:{target_index}"),
                 "supersedes_target_ids": list(target.get("supersedes_target_ids", [])),
                 "repair_class": target.get("repair_class"),
@@ -5787,17 +5811,27 @@ def verify_apply_report(
         if reference_transaction_report.get("passed") else 0
     )
     covered_failed = covered_count - covered_verified
+    logical_result_groups: dict[tuple[str, int], list[dict[str, Any]]] = defaultdict(list)
+    for row in results:
+        logical_result_groups[(str(row.get("revision_item_id")), row.get("target_index"))].append(row)
+    logical_targets_verified = sum(
+        1 for rows in logical_result_groups.values()
+        if rows and all(row.get("status") == "verified" for row in rows)
+    )
+    logical_targets_failed = len(logical_result_groups) - logical_targets_verified
     target_passed = (
-        (bool(results) or delegated_count > 0 or covered_count > 0)
-        and passed == len(results)
+        (bool(logical_result_groups) or delegated_count > 0 or covered_count > 0)
+        and logical_targets_failed == 0
         and delegated_failed == 0
         and covered_failed == 0
     )
     return {
         "scope": "Mechanical DOCX Track Changes verification and untracked-text audit, plus package Reference Graph verification when a reference transaction is present; scientific correctness still requires separate review.",
-        "targets_total": len(results) + delegated_count + covered_count,
-        "targets_verified": passed + delegated_verified + covered_verified,
-        "targets_failed": len(results) - passed + delegated_failed + covered_failed,
+        "targets_total": len(logical_result_groups) + delegated_count + covered_count,
+        "targets_verified": logical_targets_verified + delegated_verified + covered_verified,
+        "targets_failed": logical_targets_failed + delegated_failed + covered_failed,
+        "physical_patch_count": len(results),
+        "composite_targets": composite_targets,
         "untracked_text_audit": untracked_audit,
         "reference_transaction": reference_transaction_report,
         "covered_targets": covered_checks,
