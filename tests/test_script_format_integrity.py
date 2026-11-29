@@ -668,11 +668,11 @@ class ScriptFormatIntegrityTests(unittest.TestCase):
             "document": "Manuscript",
             "part": "word/document.xml",
             "p_idx": 0,
-            "replacement_format_map": [{
-                "replacement_start": 0,
-                "replacement_end": len("Gamma O2 beta"),
-                "source_offset": 0,
-            }],
+            "replacement_format_map": [
+                {"replacement_start": 0, "replacement_end": 6, "source_offset": 0},
+                {"replacement_start": 6, "replacement_end": 8, "source_offset": 6},
+                {"replacement_start": 8, "replacement_end": 13, "source_offset": 8},
+            ],
         }
         format_target = {
             "find": "Gamma O2 beta",
@@ -721,10 +721,8 @@ class ScriptFormatIntegrityTests(unittest.TestCase):
             authorized_format_operations=[],
         )
         self.assertFalse(script_report["passed"], script_report)
-        self.assertTrue(
-            any("Unrequested subscript" in error for error in script_report["errors"]),
-            script_report,
-        )
+        self.assertTrue(script_report["unexpected_script_tokens"], script_report)
+        self.assertIn("unexpected subscript", script_report["failure_reason"])
 
 
 
