@@ -958,6 +958,28 @@ class V232ContractTests(unittest.TestCase):
         })
         self.assertFalse(any(row["kind"] == "citation" for row in graph["mentions"]))
 
+    def test_docx_reference_extractor_does_not_treat_unit_exponent_as_citation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "unit-exponent-and-citation.docx"
+            document = Document()
+            paragraph = document.add_paragraph("The wavenumber is cm")
+            unit_exponent = paragraph.add_run("-1")
+            unit_exponent.font.superscript = True
+            paragraph.add_run(" and prior work")
+            citation = paragraph.add_run("1")
+            citation.font.superscript = True
+            document.add_paragraph("References")
+            document.add_paragraph("1. Smith et al. Reference one.")
+            document.save(path)
+            segments = extract_docx_reference_segments(path)
+            body = next(row for row in segments if row["part"] == "word/document.xml" and row["text"].startswith("The wavenumber is"))
+            self.assertIn("numeric_superscript", body["citation_profile_modes"])
+            self.assertEqual([(event["text"], event["numbers"]) for event in body["citation_marker_events"]], [("1", ["1"])])
+            graph = build_package_reference_graph({"Manuscript": segments})
+            mentions = [row for row in graph["mentions"] if row["kind"] == "citation"]
+            self.assertEqual(len(mentions), 1)
+            self.assertEqual(mentions[0]["number"], "1")
+
     def test_docx_reference_extractor_emits_superscript_and_bibliography_profile_evidence(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "citation-style.docx"

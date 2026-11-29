@@ -15,7 +15,7 @@ from lxml import etree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import co_reviewer_cli as cli
-from co_reviewer.document_engine import NS
+from co_reviewer.document_engine import NS, validate_replacement_format_map_in_paragraph
 from co_reviewer.plan_compiler import compute_token_authorizations
 from test_format_preservation import make_styled_docx, q
 
@@ -447,6 +447,111 @@ class ScriptFormatIntegrityTests(unittest.TestCase):
         )
         self.assertFalse(integrity["passed"], integrity)
         self.assertTrue(integrity["ambiguous_mappings"])
+
+
+    # 15. Repeated digits in different contexts must not inherit script
+    #     formatting through a replacement segment anchored to an earlier plain Run.
+    def test_format_map_source_offset_does_not_reanchor_script_to_duplicate_number(self):
+        old = "O2 rate is 20 units."
+        new = "O2 rate is now 20 units."
+        source_script_offset = old.index("O2") + 1
+        make_styled_docx(self.input, [[
+            (old[:source_script_offset], {}),
+            ("2", {"vertAlign": "subscript"}),
+            (old[source_script_offset + 1:], {}),
+        ]])
+
+        # Both replacement segments deliberately point at source offset 0,
+        # the initial plain Run. The second segment contains "20" but not "O2".
+        # source_offset must not scan ahead into the later subscript Run.
+        split = new.index("20")
+        format_map = [
+            {"replacement_start": 0, "replacement_end": split, "source_offset": 0},
+            {"replacement_start": split, "replacement_end": len(new), "source_offset": 0},
+        ]
+        output_script_offset = new.index("O2") + 1
+        format_operations = [{
+            "find": "2",
+            "scope_find": new,
+            "scope_offset": output_script_offset,
+            "properties": {"vertAlign": "subscript"},
+        }]
+        expected = cli._independent_script_expectation(
+            _paragraph([
+                (old[:source_script_offset], None),
+                ("2", "subscript"),
+                (old[source_script_offset + 1:], None),
+            ]),
+            old, new, part="word/document.xml", p_idx=0, format_map=format_map,
+        )
+        self.assertEqual(expected, {})
+        self.assertNotIn(output_script_offset, expected)
+        self.assertNotIn(new.index("20"), expected)
+
+        plan = self._plan(
+            old, new, format_map,
+            format_operations=format_operations, two_pass=True,
+        )
+        verification = self._apply_and_verify(plan)
+        self.assertTrue(verification["passed"], verification)
+        checks = verification["results"][0]["checks"]
+        self.assertTrue(checks["format_integrity"]["passed"], checks["format_integrity"])
+        self.assertTrue(checks["script_integrity"]["passed"], checks["script_integrity"])
+        self.assertEqual(self._inserted_script_offsets(), {output_script_offset: "subscript"})
+
+    # 17. A structurally valid map must not redirect a preserved script
+    #     character to a different source Run.
+    def test_map_rejects_script_character_mapped_to_different_source_run(self):
+        old = "H2O remains stable."
+        new = "The revised H2O complex remains stable today."
+        source_para = _paragraph([
+            ("H", None),
+            ("2", "subscript"),
+            ("O remains stable.", None),
+        ])
+        wrong_map = [{
+            "replacement_start": 0,
+            "replacement_end": len(new),
+            "source_offset": 0,
+        }]
+        with self.assertRaisesRegex(
+            ValueError, "REPLACEMENT_FORMAT_MAP_SCRIPT_SOURCE_RUN_MISMATCH"
+        ):
+            validate_replacement_format_map_in_paragraph(
+                source_para, old, new, wrong_map,
+            )
+
+        correct_map = [{
+            "replacement_start": 0,
+            "replacement_end": len(new),
+            "source_offset": old.index("2"),
+        }]
+        validate_replacement_format_map_in_paragraph(
+            source_para, old, new, correct_map,
+        )
+
+    # 16. A long mapped segment anchored to a short script Run restores only
+    #     the exact matched token, not the entire replacement sentence.
+    def test_long_mapped_segment_restores_only_source_script_token(self):
+        old = "H2O remains stable."
+        new = "The revised H2O complex remains stable today."
+        source_script_offset = old.index("2")
+        make_styled_docx(self.input, [[
+            ("H", {}),
+            ("2", {"vertAlign": "subscript"}),
+            ("O remains stable.", {}),
+        ]])
+        plan = self._plan(old, new, [{
+            "replacement_start": 0,
+            "replacement_end": len(new),
+            "source_offset": source_script_offset,
+        }])
+        verification = self._apply_and_verify(plan)
+        self.assertTrue(verification["passed"], verification)
+        checks = verification["results"][0]["checks"]
+        self.assertTrue(checks["script_integrity"]["passed"], checks["script_integrity"])
+        self.assertTrue(checks["format_integrity"]["passed"], checks["format_integrity"])
+        self.assertEqual(self._inserted_script_offsets(), {new.index("H2O") + 1: "subscript"})
 
 
 if __name__ == "__main__":

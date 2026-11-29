@@ -799,6 +799,15 @@ def _reference_segments(value: Any) -> list[dict[str, Any]]:
         })
     return segments
 
+def _is_unit_exponent_superscript(text_value: str, start: int, run_text: str) -> bool:
+    """Return True when a negative superscript exponent is attached to a unit token."""
+    if not re.fullmatch(r"[-−]\d+(?:[.,]\d+)?", run_text):
+        return False
+    prefix = text_value[:start]
+    matches = list(_TOKEN_RE.finditer(prefix))
+    return bool(matches and matches[-1].lastgroup == "unit" and matches[-1].end() == len(prefix))
+
+
 def extract_docx_reference_segments(path: str | Path) -> list[dict[str, Any]]:
     """Extract text, citation-style evidence, superscript anchors and native fields.
 
@@ -849,13 +858,19 @@ def extract_docx_reference_segments(path: str | Path) -> list[dict[str, Any]]:
                             citation_modes.add("numeric_parenthetical")
                     if _AUTHOR_YEAR_CITATION.search(text_value):
                         citation_modes.add("author_year")
+                    run_cursor = 0
                     for run in paragraph.findall(".//w:r", NS):
                         vertical = run.find("w:rPr/w:vertAlign", NS)
-                        run_text = "".join(node.text or "" for node in run.findall(".//w:t", NS)).strip()
+                        raw_run_text = "".join(node.text or "" for node in run.findall(".//w:t", NS))
+                        run_text = raw_run_text.strip()
+                        run_start = text_value.find(raw_run_text, run_cursor) if raw_run_text else -1
+                        if run_start >= 0:
+                            run_cursor = run_start + len(raw_run_text)
                         if (
                             (vertical.get(qn("val")) if vertical is not None else None) == "superscript"
                             and run_text
                             and re.fullmatch(r"[\d,;–\-]+", run_text)
+                            and not (run_start >= 0 and _is_unit_exponent_superscript(text_value, run_start, run_text))
                         ):
                             citation_modes.add("numeric_superscript")
                     if paragraph.findall(".//w:footnoteReference", NS):
@@ -902,9 +917,12 @@ def extract_docx_reference_segments(path: str | Path) -> list[dict[str, Any]]:
                 text_nodes = run.findall(".//w:t", NS)
                 if not text_nodes or any(node not in text_offsets for node in text_nodes):
                     continue
+                run_start = text_offsets[text_nodes[0]][0]
+                if _is_unit_exponent_superscript(value, run_start, run_text):
+                    continue
                 marker_events.append({
                     "kind": "numeric_superscript", "text": run_text,
-                    "offset": text_offsets[text_nodes[0]][0],
+                    "offset": run_start,
                     "end_offset": text_offsets[text_nodes[-1]][1],
                     "numbers": re.findall(r"\d+", run_text),
                 })
