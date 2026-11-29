@@ -5033,6 +5033,9 @@ def verify_apply_report(
                     ]
                 result = {
                     "revision_item_id": item_id,
+                    "operation_id": operation_id,
+                    "composite_segment_role": target.get("composite_segment_role"),
+                    "target_index": target_index,
                     "target_id": target.get("target_id", f"{item_id}:{target_index}"),
                     "supersedes_target_ids": list(target.get("supersedes_target_ids", [])),
                     "repair_class": target.get("repair_class"),
@@ -5781,24 +5784,52 @@ def verify_apply_report(
         if reference_transaction_report.get("passed") else 0
     )
     covered_failed = covered_count - covered_verified
-    target_passed = (
-        (bool(results) or delegated_count > 0 or covered_count > 0)
-        and passed == len(results)
-        and delegated_failed == 0
-        and covered_failed == 0
-    )
+    composite_records = _reference_citation_composites(plan)
     composite_targets = [
         {**copy.deepcopy(dict(row)), "prose_revision_item_id": key[0],
          "prose_target_index": key[1], "status": "composite_segments"}
-        for key, row in sorted(_reference_citation_composites(plan).items(), key=lambda pair: str(pair[0]))
+        for key, row in sorted(composite_records.items(), key=lambda pair: str(pair[0]))
     ]
+    composite_operation_ids = {
+        _composite_segment_operation_id(row, segment_index)
+        for row in composite_records.values()
+        for segment_index, _segment in enumerate(row.get("segments", []))
+    }
+    ordinary_results = [
+        row for row in results if row.get("operation_id") not in composite_operation_ids
+    ]
+    ordinary_passed = sum(1 for row in ordinary_results if row.get("status") == "verified")
+    ordinary_failed = len(ordinary_results) - ordinary_passed
+    composite_verified = 0
+    composite_failed = 0
+    for row in composite_records.values():
+        expected_ids = [
+            _composite_segment_operation_id(row, segment_index)
+            for segment_index, _segment in enumerate(row.get("segments", []))
+        ]
+        segment_rows = [
+            result for result in results if result.get("operation_id") in expected_ids
+        ]
+        if len(segment_rows) == len(expected_ids) and all(
+            result.get("status") == "verified" for result in segment_rows
+        ):
+            composite_verified += 1
+        else:
+            composite_failed += 1
+    target_passed = (
+        (bool(results) or delegated_count > 0 or covered_count > 0)
+        and ordinary_failed == 0
+        and composite_failed == 0
+        and delegated_failed == 0
+        and covered_failed == 0
+    )
     return {
         "scope": "Mechanical DOCX Track Changes verification and untracked-text audit, plus package Reference Graph verification when a reference transaction is present; scientific correctness still requires separate review.",
-        "targets_total": len(results) + delegated_count + covered_count - composite_extra,
+        "targets_total": len(ordinary_results) + len(composite_targets) + delegated_count + covered_count,
         "physical_patch_count": len(results),
         "composite_targets": composite_targets,
-        "targets_verified": passed + delegated_verified + covered_verified,
-        "targets_failed": len(results) - passed + delegated_failed + covered_failed,
+        "targets_verified": ordinary_passed + composite_verified + delegated_verified + covered_verified,
+        "targets_failed": ordinary_failed + composite_failed + delegated_failed + covered_failed,
         "untracked_text_audit": untracked_audit,
         "reference_transaction": reference_transaction_report,
         "covered_targets": covered_checks,
