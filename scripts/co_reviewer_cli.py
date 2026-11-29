@@ -3597,12 +3597,13 @@ def verify_script_integrity(
         result["failure_reason"] = "missing exact find/replace contract"
         return result
 
-    expected_by_offset = _independent_script_expectation(
+    mapped_expected_by_offset = _independent_script_expectation(
         source_paragraph, find, replacement,
         part=str(target.get("part", "word/document.xml")),
         p_idx=target.get("p_idx"),
         format_map=target.get("replacement_format_map"),
     )
+    explicit_expected_by_offset: dict[int, str] = {}
     # Only format operations explicitly scoped to this exact replacement may
     # authorize script formatting. Sibling operations in the same paragraph are
     # never inherited; doing so previously produced cross-target false positives.
@@ -3641,10 +3642,24 @@ def verify_script_integrity(
             # exact token; other script tokens in the word remain preserved.
             if alignment != "baseline":
                 for offset in range(word_start, word_end):
-                    expected_by_offset.pop(offset, None)
+                    mapped_expected_by_offset.pop(offset, None)
             for i in range(start, start + len(norm_token)):
-                if not replacement[i].isspace():
-                    expected_by_offset[i] = alignment
+                if replacement[i].isspace():
+                    continue
+                prior = explicit_expected_by_offset.get(i)
+                if prior is not None and prior != alignment:
+                    result["passed"] = False
+                    result["ambiguous_mappings"].append({
+                        "offset": i,
+                        "reason": "conflicting explicit script FormatChange operations overlap",
+                    })
+                    result["failure_reason"] = (
+                        f"conflicting explicit script FormatChange operations overlap at offset {i}"
+                    )
+                explicit_expected_by_offset[i] = alignment
+    # Apply explicit scoped operations after source-map inheritance. A later
+    # word refinement must not erase a separately authorized explicit token.
+    expected_by_offset = {**mapped_expected_by_offset, **explicit_expected_by_offset}
     # Unicode sub/superscript characters in the approved replacement are an
     # explicit typography instruction: the writer materializes them as native
     # Word script formatting, which is therefore authorized.
@@ -3769,7 +3784,7 @@ def verify_character_format_integrity(
     target: Mapping[str, Any],
     authorized_format_operations: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Independent character-level italic/bold/script integrity audit.
+    """Independent character-level non-script formatting integrity audit.
 
     Expectations are derived from the ORIGINAL document and the exact source
     character correspondence, refined only by explicitly scoped FormatChange
@@ -3831,17 +3846,9 @@ def verify_character_format_integrity(
         result["unverified"].append("source anchor is not unique in the original paragraph")
         return result
 
-    # Source-inherited script is audited by the existing script_integrity gate.
-    # This full-format gate derives script expectations only from explicit
-    # scoped FormatChanges and Unicode script characters in the replacement.
-    # When an author format contract exists, script is authoritative only if
-    # that contract requires it. Source-inherited script alone must not make a
-    # wrong script token pass.
-    source_script_allowed = set() if target.get("format_operation_contract") else {
-        offset for offset, flags in enumerate(expected_flags)
-        if flags.intersection({"superscript", "subscript"})
-    }
-    script_allowed = set(source_script_allowed)
+    # Native superscript/subscript is audited by verify_script_integrity
+    # and verify_format_operation_contract. This gate owns only non-script
+    # character properties, avoiding a second, divergent script baseline.
     expected_flags = [
         frozenset(flag for flag in flags if flag not in {"superscript", "subscript"})
         for flags in expected_flags
@@ -3888,43 +3895,8 @@ def verify_character_format_integrity(
                     else:
                         flags.discard(name)
                     expected_flags[offset] = frozenset(flags)
-            alignment = properties.get("vertAlign")
-            if alignment not in {"baseline", "superscript", "subscript"}:
-                continue
-            word_start = start
-            while word_start > 0 and not replacement[word_start - 1].isspace():
-                word_start -= 1
-            word_end = start + len(token)
-            while word_end < len(replacement) and not replacement[word_end].isspace():
-                word_end += 1
-            if alignment != "baseline":
-                for offset in range(word_start, word_end):
-                    expected_flags[offset] = frozenset(
-                        flag for flag in expected_flags[offset]
-                        if flag not in {"superscript", "subscript"})
-            for offset in range(start, start + len(token)):
-                if replacement[offset].isspace():
-                    continue
-                flags = set(expected_flags[offset])
-                flags.discard("superscript")
-                flags.discard("subscript")
-                if alignment in {"superscript", "subscript"}:
-                    flags.add(alignment)
-                    script_allowed.add(offset)
-                else:
-                    script_allowed.discard(offset)
-                expected_flags[offset] = frozenset(flags)
-
-    for offset, character in enumerate(replacement):
-        try:
-            script = _script_character(character)
-        except ValueError:
-            script = None
-        if script:
-            flags = set(expected_flags[offset])
-            flags.add(script[0])
-            expected_flags[offset] = frozenset(flags)
-            script_allowed.add(offset)
+            # Script alignment is intentionally not duplicated here; the
+            # independent script gate and format-operation contract audit it.
 
     for label, paragraph in (("marked", marked_paragraph), ("clean", clean_paragraph)):
         if paragraph is None:
@@ -3956,11 +3928,10 @@ def verify_character_format_integrity(
         for offset in range(len(output_replacement)):
             result["checked_characters"] += 1
             expected = set(expected_flags[offset])
-            observed = actual[offset]
-            if offset in script_allowed:
-                expected.update(
-                    flag for flag in observed
-                    if flag in {"superscript", "subscript"})
+            observed = frozenset(
+                flag for flag in actual[offset]
+                if flag not in {"superscript", "subscript"}
+            )
             if expected == observed:
                 continue
             result["violations"].append({
@@ -5110,14 +5081,26 @@ def verify_apply_report(
                 scoped_script_operations = []
                 inherited_script_alignments = {}
                 if insert_id is not None:
+                    approved_replacement = target.get("replace", "")
                     inherited_script_alignments = _independent_script_expectation(
                         source_paragraphs[source_p_idx],
                         target.get("find", ""),
-                        target.get("replace", ""),
+                        approved_replacement,
                         part=part,
                         p_idx=source_p_idx,
                         format_map=target.get("replacement_format_map"),
                     )
+                    # Unicode script characters in approved prose are also
+                    # explicit typography instructions, materialized as native
+                    # Word vertAlign by Apply. Offsets remain one-for-one after
+                    # script-character normalization.
+                    for offset, character in enumerate(approved_replacement):
+                        try:
+                            unicode_script = _script_character(character)
+                        except ValueError:
+                            unicode_script = None
+                        if unicode_script:
+                            inherited_script_alignments.setdefault(offset, unicode_script[0])
                     for operation in scoped_ops:
                         properties = operation.get("properties")
                         if (
