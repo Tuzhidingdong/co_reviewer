@@ -1,0 +1,2694 @@
+{
+ "schema_version": "1.0",
+ "note": "Sanitized derivative of final_markup_audit.json. No manuscript excerpts or full visible text are included.",
+ "counts_preserved_from_original": {
+  "total": 138,
+  "passed": 138,
+  "failed": 0,
+  "unresolved": 0,
+  "result": "PASS"
+ },
+ "bindings_preserved": {
+  "source_instruction_sha256": "d544523bf733add1bfeff5fc4d0112ba9caacaada592652268d3051c30fcdb5f",
+  "plan_sha256": "a1abdc20aa0997532a1335bee3c413b5cd15c4308817bf31fab2a794bba318fb",
+  "audited_docx_sha256": {
+   "Cover_Letter_Nature_Water_marked.docx": "c7c949e4bb290ac94e91f2055ee356221a28368bf0a8d29b2eeb6dfac6b9778a",
+   "Cover_Letter_Nature_Water_clean.docx": "b55c1dfe1df5a9576b22aef38c3c0fc2685be09331cc150dd376c3ddabf97aa3",
+   "art_file_water_WangChunli_marked.docx": "cdd005dabb71ce4cda8489d19b71f78fb5f75ef7452613cbdfda2c9ab1d15d77",
+   "art_file_water_WangChunli_clean.docx": "4e7bd41b02653e52beeea9ba66fb27605f5d336ba415bcd32a9ba659c8f859d0",
+   "SI_water_WangChunli_marked.docx": "36d51043e1f18379ab5e76375d4cbaff131be4827e2300489ee8826165a3d79e",
+   "SI_water_WangChunli_clean.docx": "8253c9575251bc3fc39419c11f489179077735a9e7b772476d8183a57e0749a5"
+  }
+ },
+ "integrity": {
+  "original_final_markup_audit_sha256": "0edfb012d8d6ccc7f1a53ed7854b40ffc254ef6d168f05427175050dee7f4388"
+ },
+ "raw_character_blacklist_used": false,
+ "totals_by_document": {
+  "Manuscript": 80,
+  "Reviewers": 30,
+  "SI": 28
+ },
+ "totals_by_view": {
+  "clean": 69,
+  "marked": 69
+ },
+ "totals_by_document_view": {
+  "Manuscript|clean": 40,
+  "Manuscript|marked": 40,
+  "Reviewers|clean": 15,
+  "Reviewers|marked": 15,
+  "SI|clean": 14,
+  "SI|marked": 14
+ },
+ "results_by_document_view": {
+  "Manuscript|clean|PASS": 40,
+  "Manuscript|marked|PASS": 40,
+  "Reviewers|clean|PASS": 15,
+  "Reviewers|marked|PASS": 15,
+  "SI|clean|PASS": 14,
+  "SI|marked|PASS": 14
+ },
+ "candidates": [
+  {
+   "candidate_id": "MA-0001",
+   "document_role": "Reviewers",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 4,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0002",
+   "document_role": "Reviewers",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 4,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0003",
+   "document_role": "Reviewers",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 4,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0004",
+   "document_role": "Reviewers",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 4,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0005",
+   "document_role": "Reviewers",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 1,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0006",
+   "document_role": "Reviewers",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 1,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0007",
+   "document_role": "Reviewers",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 4,
+   "markup_kind": "subscript",
+   "delimiter_class": "~",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "subscript"
+   ],
+   "observed_word_format": [
+    "subscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0008",
+   "document_role": "Reviewers",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 4,
+   "markup_kind": "subscript",
+   "delimiter_class": "~",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "subscript"
+   ],
+   "observed_word_format": [
+    "subscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0009",
+   "document_role": "Reviewers",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 8,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0010",
+   "document_role": "Reviewers",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 8,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0011",
+   "document_role": "Reviewers",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 7,
+   "markup_kind": "literal-approximate-sign",
+   "delimiter_class": "~",
+   "classification": "literal",
+   "expected_word_format": [],
+   "observed_word_format": [],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0012",
+   "document_role": "Reviewers",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 7,
+   "markup_kind": "literal-approximate-sign",
+   "delimiter_class": "~",
+   "classification": "literal",
+   "expected_word_format": [],
+   "observed_word_format": [],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0013",
+   "document_role": "Reviewers",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 8,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0014",
+   "document_role": "Reviewers",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 8,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0015",
+   "document_role": "Reviewers",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 7,
+   "markup_kind": "literal-approximate-sign",
+   "delimiter_class": "~",
+   "classification": "literal",
+   "expected_word_format": [],
+   "observed_word_format": [],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0016",
+   "document_role": "Reviewers",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 7,
+   "markup_kind": "literal-approximate-sign",
+   "delimiter_class": "~",
+   "classification": "literal",
+   "expected_word_format": [],
+   "observed_word_format": [],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0017",
+   "document_role": "Reviewers",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 5,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0018",
+   "document_role": "Reviewers",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 5,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0019",
+   "document_role": "Reviewers",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 8,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0020",
+   "document_role": "Reviewers",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 8,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0021",
+   "document_role": "Reviewers",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 7,
+   "markup_kind": "literal-approximate-sign",
+   "delimiter_class": "~",
+   "classification": "literal",
+   "expected_word_format": [],
+   "observed_word_format": [],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0022",
+   "document_role": "Reviewers",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 7,
+   "markup_kind": "literal-approximate-sign",
+   "delimiter_class": "~",
+   "classification": "literal",
+   "expected_word_format": [],
+   "observed_word_format": [],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0023",
+   "document_role": "Reviewers",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 8,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0024",
+   "document_role": "Reviewers",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 8,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0025",
+   "document_role": "Reviewers",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 7,
+   "markup_kind": "literal-approximate-sign",
+   "delimiter_class": "~",
+   "classification": "literal",
+   "expected_word_format": [],
+   "observed_word_format": [],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0026",
+   "document_role": "Reviewers",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 7,
+   "markup_kind": "literal-approximate-sign",
+   "delimiter_class": "~",
+   "classification": "literal",
+   "expected_word_format": [],
+   "observed_word_format": [],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0027",
+   "document_role": "Reviewers",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 5,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0028",
+   "document_role": "Reviewers",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 5,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0029",
+   "document_role": "Reviewers",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 8,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0030",
+   "document_role": "Reviewers",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 8,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0031",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 6,
+   "markup_kind": "subscript",
+   "delimiter_class": "~",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "subscript"
+   ],
+   "observed_word_format": [
+    "subscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0032",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 6,
+   "markup_kind": "subscript",
+   "delimiter_class": "~",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "subscript"
+   ],
+   "observed_word_format": [
+    "subscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0033",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 20,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0034",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 20,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0035",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 0,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0036",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 0,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0037",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 19,
+   "markup_kind": "subscript",
+   "delimiter_class": "~",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "subscript"
+   ],
+   "observed_word_format": [
+    "subscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0038",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 19,
+   "markup_kind": "subscript",
+   "delimiter_class": "~",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "subscript"
+   ],
+   "observed_word_format": [
+    "subscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0039",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 6,
+   "markup_kind": "literal-approximate-sign",
+   "delimiter_class": "~",
+   "classification": "literal",
+   "expected_word_format": [],
+   "observed_word_format": [],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0040",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 6,
+   "markup_kind": "literal-approximate-sign",
+   "delimiter_class": "~",
+   "classification": "literal",
+   "expected_word_format": [],
+   "observed_word_format": [],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0041",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 20,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0042",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 20,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0043",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 0,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0044",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 0,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0045",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 19,
+   "markup_kind": "subscript",
+   "delimiter_class": "~",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "subscript"
+   ],
+   "observed_word_format": [
+    "subscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0046",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 19,
+   "markup_kind": "subscript",
+   "delimiter_class": "~",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "subscript"
+   ],
+   "observed_word_format": [
+    "subscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0047",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 20,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0048",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 20,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0049",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 0,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0050",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 0,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0051",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 19,
+   "markup_kind": "subscript",
+   "delimiter_class": "~",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "subscript"
+   ],
+   "observed_word_format": [
+    "subscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0052",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 19,
+   "markup_kind": "subscript",
+   "delimiter_class": "~",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "subscript"
+   ],
+   "observed_word_format": [
+    "subscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0053",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 6,
+   "markup_kind": "literal-approximate-sign",
+   "delimiter_class": "~",
+   "classification": "literal",
+   "expected_word_format": [],
+   "observed_word_format": [],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0054",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 6,
+   "markup_kind": "literal-approximate-sign",
+   "delimiter_class": "~",
+   "classification": "literal",
+   "expected_word_format": [],
+   "observed_word_format": [],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0055",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 6,
+   "markup_kind": "subscript",
+   "delimiter_class": "~",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "subscript"
+   ],
+   "observed_word_format": [
+    "subscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0056",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 6,
+   "markup_kind": "subscript",
+   "delimiter_class": "~",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "subscript"
+   ],
+   "observed_word_format": [
+    "subscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0057",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 22,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0058",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 22,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0059",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 6,
+   "markup_kind": "subscript",
+   "delimiter_class": "~",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "subscript"
+   ],
+   "observed_word_format": [
+    "subscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0060",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 6,
+   "markup_kind": "subscript",
+   "delimiter_class": "~",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "subscript"
+   ],
+   "observed_word_format": [
+    "subscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0061",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 20,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0062",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 20,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0063",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 6,
+   "markup_kind": "literal-approximate-sign",
+   "delimiter_class": "~",
+   "classification": "literal",
+   "expected_word_format": [],
+   "observed_word_format": [],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0064",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 6,
+   "markup_kind": "literal-approximate-sign",
+   "delimiter_class": "~",
+   "classification": "literal",
+   "expected_word_format": [],
+   "observed_word_format": [],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0065",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 20,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0066",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 20,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0067",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 20,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0068",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 20,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0069",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 25,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0070",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 25,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0071",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 25,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0072",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 25,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0073",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 25,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0074",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 25,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0075",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 6,
+   "markup_kind": "subscript",
+   "delimiter_class": "~",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "subscript"
+   ],
+   "observed_word_format": [
+    "subscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0076",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 6,
+   "markup_kind": "subscript",
+   "delimiter_class": "~",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "subscript"
+   ],
+   "observed_word_format": [
+    "subscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0077",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 20,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0078",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 20,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0079",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 25,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0080",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 25,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0081",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 20,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0082",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 20,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0083",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 20,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0084",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 20,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0085",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 25,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0086",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 25,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0087",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 20,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0088",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 20,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0089",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 20,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0090",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 20,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0091",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 25,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0092",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 25,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0093",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 0,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0094",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 0,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0095",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 0,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0096",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 0,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0097",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 34,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0098",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 34,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0099",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 6,
+   "markup_kind": "literal-approximate-sign",
+   "delimiter_class": "~",
+   "classification": "literal",
+   "expected_word_format": [],
+   "observed_word_format": [],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0100",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 6,
+   "markup_kind": "literal-approximate-sign",
+   "delimiter_class": "~",
+   "classification": "literal",
+   "expected_word_format": [],
+   "observed_word_format": [],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0101",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 34,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0102",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 34,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0103",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 6,
+   "markup_kind": "literal-approximate-sign",
+   "delimiter_class": "~",
+   "classification": "literal",
+   "expected_word_format": [],
+   "observed_word_format": [],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0104",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 6,
+   "markup_kind": "literal-approximate-sign",
+   "delimiter_class": "~",
+   "classification": "literal",
+   "expected_word_format": [],
+   "observed_word_format": [],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0105",
+   "document_role": "SI",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 10,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0106",
+   "document_role": "SI",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 10,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0107",
+   "document_role": "SI",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 16,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0108",
+   "document_role": "SI",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 16,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0109",
+   "document_role": "SI",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 10,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0110",
+   "document_role": "SI",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 10,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0111",
+   "document_role": "SI",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 8,
+   "markup_kind": "subscript",
+   "delimiter_class": "~",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "subscript"
+   ],
+   "observed_word_format": [
+    "subscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0112",
+   "document_role": "SI",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 8,
+   "markup_kind": "subscript",
+   "delimiter_class": "~",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "subscript"
+   ],
+   "observed_word_format": [
+    "subscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0113",
+   "document_role": "SI",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 10,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0114",
+   "document_role": "SI",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 10,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0115",
+   "document_role": "SI",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 10,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0116",
+   "document_role": "SI",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 10,
+   "markup_kind": "superscript",
+   "delimiter_class": "^",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "superscript"
+   ],
+   "observed_word_format": [
+    "superscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0117",
+   "document_role": "SI",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 8,
+   "markup_kind": "subscript",
+   "delimiter_class": "~",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "subscript"
+   ],
+   "observed_word_format": [
+    "subscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0118",
+   "document_role": "SI",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 8,
+   "markup_kind": "subscript",
+   "delimiter_class": "~",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "subscript"
+   ],
+   "observed_word_format": [
+    "subscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0119",
+   "document_role": "SI",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 16,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0120",
+   "document_role": "SI",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 16,
+   "markup_kind": "italic",
+   "delimiter_class": "*",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "italic"
+   ],
+   "observed_word_format": [
+    "italic"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0121",
+   "document_role": "SI",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 62,
+   "markup_kind": "bold",
+   "delimiter_class": "**",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "bold"
+   ],
+   "observed_word_format": [
+    "bold"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0122",
+   "document_role": "SI",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 62,
+   "markup_kind": "bold",
+   "delimiter_class": "**",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "bold"
+   ],
+   "observed_word_format": [
+    "bold"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0123",
+   "document_role": "SI",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 8,
+   "markup_kind": "subscript",
+   "delimiter_class": "~",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "subscript"
+   ],
+   "observed_word_format": [
+    "subscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0124",
+   "document_role": "SI",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 8,
+   "markup_kind": "subscript",
+   "delimiter_class": "~",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "subscript"
+   ],
+   "observed_word_format": [
+    "subscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0125",
+   "document_role": "SI",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 40,
+   "markup_kind": "subscript",
+   "delimiter_class": "~",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "subscript"
+   ],
+   "observed_word_format": [
+    "subscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0126",
+   "document_role": "SI",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 40,
+   "markup_kind": "subscript",
+   "delimiter_class": "~",
+   "classification": "formatting_syntax",
+   "expected_word_format": [
+    "subscript"
+   ],
+   "observed_word_format": [
+    "subscript"
+   ],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0127",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 1,
+   "markup_kind": "literal-author-marker",
+   "delimiter_class": "*",
+   "classification": "literal",
+   "expected_word_format": [],
+   "observed_word_format": [],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0128",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 1,
+   "markup_kind": "literal-author-marker",
+   "delimiter_class": "*",
+   "classification": "literal",
+   "expected_word_format": [],
+   "observed_word_format": [],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0129",
+   "document_role": "Manuscript",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 4,
+   "markup_kind": "literal-author-marker",
+   "delimiter_class": "*",
+   "classification": "literal",
+   "expected_word_format": [],
+   "observed_word_format": [],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0130",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 1,
+   "markup_kind": "literal-author-marker",
+   "delimiter_class": "*",
+   "classification": "literal",
+   "expected_word_format": [],
+   "observed_word_format": [],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0131",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 1,
+   "markup_kind": "literal-author-marker",
+   "delimiter_class": "*",
+   "classification": "literal",
+   "expected_word_format": [],
+   "observed_word_format": [],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0132",
+   "document_role": "Manuscript",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 4,
+   "markup_kind": "literal-author-marker",
+   "delimiter_class": "*",
+   "classification": "literal",
+   "expected_word_format": [],
+   "observed_word_format": [],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0133",
+   "document_role": "SI",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 1,
+   "markup_kind": "literal-author-marker",
+   "delimiter_class": "*",
+   "classification": "literal",
+   "expected_word_format": [],
+   "observed_word_format": [],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0134",
+   "document_role": "SI",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 1,
+   "markup_kind": "literal-author-marker",
+   "delimiter_class": "*",
+   "classification": "literal",
+   "expected_word_format": [],
+   "observed_word_format": [],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0135",
+   "document_role": "SI",
+   "view": "marked",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 4,
+   "markup_kind": "literal-author-marker",
+   "delimiter_class": "*",
+   "classification": "literal",
+   "expected_word_format": [],
+   "observed_word_format": [],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0136",
+   "document_role": "SI",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 1,
+   "markup_kind": "literal-author-marker",
+   "delimiter_class": "*",
+   "classification": "literal",
+   "expected_word_format": [],
+   "observed_word_format": [],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0137",
+   "document_role": "SI",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 1,
+   "markup_kind": "literal-author-marker",
+   "delimiter_class": "*",
+   "classification": "literal",
+   "expected_word_format": [],
+   "observed_word_format": [],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  },
+  {
+   "candidate_id": "MA-0138",
+   "document_role": "SI",
+   "view": "clean",
+   "word_part": "word/document.xml",
+   "paragraph_target_locator": 4,
+   "markup_kind": "literal-author-marker",
+   "delimiter_class": "*",
+   "classification": "literal",
+   "expected_word_format": [],
+   "observed_word_format": [],
+   "result": "PASS",
+   "source_token_redacted": "[REDACTED]",
+   "expected_visible_text_redacted": "[REDACTED]",
+   "observed_visible_text_redacted": "[REDACTED]"
+  }
+ ]
+}

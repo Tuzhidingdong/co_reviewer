@@ -1,0 +1,783 @@
+{
+ "generated_from_existing_round_only": true,
+ "completed_round_modified": false,
+ "input_hash_comparison": {
+  "previous_v232_values": {
+   "art_file_water_WangChunli_clean.docx": {
+    "path": "E:\\Writting\\Capillary_bridge\\08\\pre_revision_backup_20261127\\art_file_water_WangChunli_clean.docx",
+    "sha256_before": "2c7f55b85721f1f73acf300e25367bdcc202e25f9ad3feb3e5cf0205c0dfa051",
+    "sha256_after": "2c7f55b85721f1f73acf300e25367bdcc202e25f9ad3feb3e5cf0205c0dfa051",
+    "unchanged": true
+   },
+   "Cover_Letter_Nature_Water.docx": {
+    "path": "E:\\Writting\\Capillary_bridge\\08\\pre_revision_backup_20261127\\Cover_Letter_Nature_Water.docx",
+    "sha256_before": "9fbf54eba50d7080405babc6630640077f7ad88d0654ffb64b54499156964cd5",
+    "sha256_after": "9fbf54eba50d7080405babc6630640077f7ad88d0654ffb64b54499156964cd5",
+    "unchanged": true
+   },
+   "SI_water_WangChunli_clean.docx": {
+    "path": "E:\\Writting\\Capillary_bridge\\08\\pre_revision_backup_20261127\\SI_water_WangChunli_clean.docx",
+    "sha256_before": "bdd617faa4aa158e038f7ab32cae0aa6d2763088928ff555a4199b8f58f84c78",
+    "sha256_after": "bdd617faa4aa158e038f7ab32cae0aa6d2763088928ff555a4199b8f58f84c78",
+    "unchanged": true
+   },
+   "text_revision_instructions.txt": {
+    "path": "E:\\Writting\\Capillary_bridge\\08\\pre_revision_backup_20261127\\text_revision_instructions.txt",
+    "sha256_before": "d544523bf733add1bfeff5fc4d0112ba9caacaada592652268d3051c30fcdb5f",
+    "sha256_after": "d544523bf733add1bfeff5fc4d0112ba9caacaada592652268d3051c30fcdb5f",
+    "unchanged": true
+   }
+  },
+  "this_run": {
+   "originals_after_execution": {
+    "art_file_water_WangChunli_clean.docx": {
+     "size": 4478596,
+     "sha256_after": "2c7f55b85721f1f73acf300e25367bdcc202e25f9ad3feb3e5cf0205c0dfa051",
+     "matches_original_blind_test": true
+    },
+    "Cover_Letter_Nature_Water.docx": {
+     "size": 29744,
+     "sha256_after": "9fbf54eba50d7080405babc6630640077f7ad88d0654ffb64b54499156964cd5",
+     "matches_original_blind_test": true
+    },
+    "SI_water_WangChunli_clean.docx": {
+     "size": 5001910,
+     "sha256_after": "bdd617faa4aa158e038f7ab32cae0aa6d2763088928ff555a4199b8f58f84c78",
+     "matches_original_blind_test": true
+    },
+    "text_revision_instructions.txt": {
+     "size": 22692,
+     "sha256_after": "d544523bf733add1bfeff5fc4d0112ba9caacaada592652268d3051c30fcdb5f",
+     "matches_original_blind_test": true
+    }
+   },
+   "all_originals_unchanged": true,
+   "repo_head": "fb689fbe1562ad2125d17575923df278370f55f7",
+   "repo_head_exact": true,
+   "repo_worktree_clean": true,
+   "skill_heading": "V2.3.3 RC"
+  },
+  "round_input_manifest": {
+   "source_directory": "E:\\Writting\\Capillary_bridge\\08\\pre_revision_backup_20261127",
+   "files": {
+    "art_file_water_WangChunli_clean.docx": {
+     "path": "E:\\Writting\\Capillary_bridge\\08\\pre_revision_backup_20261127\\art_file_water_WangChunli_clean.docx",
+     "size": 4478596,
+     "sha256": "2c7f55b85721f1f73acf300e25367bdcc202e25f9ad3feb3e5cf0205c0dfa051",
+     "round_copy": "E:\\Writting\\Capillary_bridge\\08\\co_reviewer_runs\\real_docx_blindtest_pr5_skill_v2.3.3_20261130\\input\\art_file_water_WangChunli_clean.docx",
+     "round_copy_sha256": "2c7f55b85721f1f73acf300e25367bdcc202e25f9ad3feb3e5cf0205c0dfa051"
+    },
+    "Cover_Letter_Nature_Water.docx": {
+     "path": "E:\\Writting\\Capillary_bridge\\08\\pre_revision_backup_20261127\\Cover_Letter_Nature_Water.docx",
+     "size": 29744,
+     "sha256": "9fbf54eba50d7080405babc6630640077f7ad88d0654ffb64b54499156964cd5",
+     "round_copy": "E:\\Writting\\Capillary_bridge\\08\\co_reviewer_runs\\real_docx_blindtest_pr5_skill_v2.3.3_20261130\\input\\Cover_Letter_Nature_Water.docx",
+     "round_copy_sha256": "9fbf54eba50d7080405babc6630640077f7ad88d0654ffb64b54499156964cd5"
+    },
+    "SI_water_WangChunli_clean.docx": {
+     "path": "E:\\Writting\\Capillary_bridge\\08\\pre_revision_backup_20261127\\SI_water_WangChunli_clean.docx",
+     "size": 5001910,
+     "sha256": "bdd617faa4aa158e038f7ab32cae0aa6d2763088928ff555a4199b8f58f84c78",
+     "round_copy": "E:\\Writting\\Capillary_bridge\\08\\co_reviewer_runs\\real_docx_blindtest_pr5_skill_v2.3.3_20261130\\input\\SI_water_WangChunli_clean.docx",
+     "round_copy_sha256": "bdd617faa4aa158e038f7ab32cae0aa6d2763088928ff555a4199b8f58f84c78"
+    },
+    "text_revision_instructions.txt": {
+     "path": "E:\\Writting\\Capillary_bridge\\08\\pre_revision_backup_20261127\\text_revision_instructions.txt",
+     "size": 22692,
+     "sha256": "d544523bf733add1bfeff5fc4d0112ba9caacaada592652268d3051c30fcdb5f",
+     "round_copy": "E:\\Writting\\Capillary_bridge\\08\\co_reviewer_runs\\real_docx_blindtest_pr5_skill_v2.3.3_20261130\\input\\text_revision_instructions.txt",
+     "round_copy_sha256": "d544523bf733add1bfeff5fc4d0112ba9caacaada592652268d3051c30fcdb5f"
+    }
+   }
+  }
+ },
+ "old_defect_check": {
+  "patterns": [
+   "vO2~~",
+   "cm^-1^"
+  ],
+  "literal_occurrences_by_source": {
+   "instruction_TXT": {
+    "vO2~~": 0,
+    "cm^-1^": 0
+   },
+   "authored_intents": {
+    "vO2~~": 0,
+    "cm^-1^": 5
+   },
+   "authorized_plan": {
+    "vO2~~": 0,
+    "cm^-1^": 0
+   }
+  },
+  "vO2~~": {
+   "occurred_in_this_run_source_or_plan": false,
+   "statement": "No vO2~~ literal pattern occurred in this run's source instruction, authored intents or authorized Plan; no candidate was created for it."
+  },
+  "cm^-1^": {
+   "occurred_as_authored_markup_syntax": true,
+   "compiled_plan_literal_occurrences": 0,
+   "candidate_ids": [
+    "MA-0009",
+    "MA-0010",
+    "MA-0013",
+    "MA-0014",
+    "MA-0017",
+    "MA-0018",
+    "MA-0019",
+    "MA-0020",
+    "MA-0023",
+    "MA-0024",
+    "MA-0027",
+    "MA-0028",
+    "MA-0029",
+    "MA-0030",
+    "MA-0033",
+    "MA-0034",
+    "MA-0041",
+    "MA-0042",
+    "MA-0047",
+    "MA-0048",
+    "MA-0061",
+    "MA-0062",
+    "MA-0065",
+    "MA-0066",
+    "MA-0067",
+    "MA-0068",
+    "MA-0077",
+    "MA-0078",
+    "MA-0081",
+    "MA-0082",
+    "MA-0083",
+    "MA-0084",
+    "MA-0087",
+    "MA-0088",
+    "MA-0089",
+    "MA-0090",
+    "MA-0097",
+    "MA-0098",
+    "MA-0101",
+    "MA-0102",
+    "MA-0115",
+    "MA-0116"
+   ],
+   "classification": "formatting_syntax",
+   "expected_native_word_format": "superscript on the exponent token; delimiters must not be visible",
+   "delimiters_absent_in_marked_and_clean_visible_text": true,
+   "run_format_check_result": "PASS"
+  }
+ },
+ "audit_integrity": {
+  "original_report_sha256": "0edfb012d8d6ccc7f1a53ed7854b40ffc254ef6d168f05427175050dee7f4388",
+  "sanitized_derivative_sha256": "57c9bd05f2b7b36782ef9bd4ea6d9442aab63198081a62014370b04804651a03",
+  "bound_hashes": {
+   "source_instruction_sha256": "d544523bf733add1bfeff5fc4d0112ba9caacaada592652268d3051c30fcdb5f",
+   "plan_sha256": "a1abdc20aa0997532a1335bee3c413b5cd15c4308817bf31fab2a794bba318fb",
+   "audited_docx_sha256": {
+    "Cover_Letter_Nature_Water_marked.docx": "c7c949e4bb290ac94e91f2055ee356221a28368bf0a8d29b2eeb6dfac6b9778a",
+    "Cover_Letter_Nature_Water_clean.docx": "b55c1dfe1df5a9576b22aef38c3c0fc2685be09331cc150dd376c3ddabf97aa3",
+    "art_file_water_WangChunli_marked.docx": "cdd005dabb71ce4cda8489d19b71f78fb5f75ef7452613cbdfda2c9ab1d15d77",
+    "art_file_water_WangChunli_clean.docx": "4e7bd41b02653e52beeea9ba66fb27605f5d336ba415bcd32a9ba659c8f859d0",
+    "SI_water_WangChunli_marked.docx": "36d51043e1f18379ab5e76375d4cbaff131be4827e2300489ee8826165a3d79e",
+    "SI_water_WangChunli_clean.docx": "8253c9575251bc3fc39419c11f489179077735a9e7b772476d8183a57e0749a5"
+   }
+  },
+  "all_delivered_docx_scanned": [
+   "Cover_Letter_Nature_Water_clean.docx",
+   "Cover_Letter_Nature_Water_marked.docx",
+   "SI_water_WangChunli_clean.docx",
+   "SI_water_WangChunli_marked.docx",
+   "art_file_water_WangChunli_clean.docx",
+   "art_file_water_WangChunli_marked.docx"
+  ],
+  "post_verification_changes": "No DOCX, Plan, Coverage, receipt or Verify report was edited after verification. The read-only markup-audit generator was re-run once after Final Gate with a stricter scanner; all bound hashes stayed identical. Final Gate report filenames were normalized to make the canonical file the READY result; the earlier BLOCKED result is preserved as final_gate_report.blocked_initial.* and is not hash-bound to any receipt."
+ },
+ "prompt_equivalence": {
+  "recovered_original_prompt_sha256": "97efa28770f51fa4eac5a1f78c1995ac430768f962ce254a3296e04eac4e6465",
+  "v233_prompt_sha256": "24ea17be6ebd47e2fb1ee358b7d97fada02c2a5bdd9d5dfb0c6dd076438120ec",
+  "redacted_diff_lines": [
+   "--- recovered-original",
+   "+++ v2.3.3",
+   "@@ -4,13 +4,13 @@",
+   " ",
+   " 仓库：`https://github.com/Tuzhidingdong/co_reviewer.git`",
+   " ",
+   "-分支：`feat/paragraph-insert-reference-unified-clean-20261129`",
+   "+分支：`fix/skill-final-markup-audit-v2.3.3`",
+   " ",
+   " 指定提交：",
+   " ",
+   "-`f71975814081eee101107d53a629ff8f9ced34fb`",
+   "+`fb689fbe1562ad2125d17575923df278370f55f7`",
+   " ",
+   "-CI：`https://github.com/Tuzhidingdong/co_reviewer/actions/runs/46339408262`",
+   "+CI：`https://github.com/Tuzhidingdong/co_reviewer/actions/runs/46355503501`",
+   " ",
+   " 在独立目录检出指定提交。运行前确认 HEAD 精确一致且工作区干净。",
+   " ",
+   "@@ -47,7 +47,7 @@",
+   " ",
+   " 独立工作目录：",
+   " ",
+   "-`E:\\Writting\\Capillary_bridge\\08\\co_reviewer_runs\\real_docx_blindtest_pr5_20261130`",
+   "+`E:\\Writting\\Capillary_bridge\\08\\co_reviewer_runs\\real_docx_blindtest_pr5_skill_v2.3.3_20261130`",
+   " ",
+   " 本轮使用全新 Round、全新运行状态和独立输出目录。",
+   " "
+  ],
+  "only_permitted_reference_lines_changed": true,
+  "changed_line_count": 8
+ },
+ "final_gate_separation": {
+  "cli_consumes_final_markup_audit": false,
+  "evidence": "No occurrence of 'final_markup_audit' in repo Python sources; CLI final-gate has no such argument.",
+  "markup_audit": {
+   "executed_as": "separate Skill-mandated hard gate (analysis/final_markup_audit.py)",
+   "result": "PASS",
+   "exit_code": 0
+  },
+  "cli_final_gate": {
+   "result": "READY",
+   "status": "PATCH_READY",
+   "round_status": "NOT_VERIFIED",
+   "exit_code": 0,
+   "initial_attempt_without_apply_report": "BLOCKED (exit 1), preserved"
+  }
+ },
+ "reconciliation": {
+  "old": {
+   "label": "V2.3.2",
+   "requirement_total": 29,
+   "requirement_by_doc_status": {
+    "CoverLetter|no_change": 1,
+    "CoverLetter|planned": 4,
+    "Manuscript|planned": 21,
+    "SI|planned": 3
+   },
+   "plan_items_total": 30,
+   "plan_items_by_document": {
+    "Manuscript": 23,
+    "Other": 4,
+    "SI": 3
+   },
+   "plan_targets_total": 46,
+   "plan_targets_by_document": {
+    "Manuscript": 33,
+    "Other": 7,
+    "SI": 6
+   },
+   "requirements": [
+    {
+     "id": "REQ-CL-01-01",
+     "task_id": "CL-01",
+     "start": 15,
+     "end": 21,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-CL-02-01",
+     "task_id": "CL-02",
+     "start": 25,
+     "end": 31,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-CL-02-02",
+     "task_id": "CL-02",
+     "start": 25,
+     "end": 32,
+     "status": "no_change"
+    },
+    {
+     "id": "REQ-CL-03-01",
+     "task_id": "CL-03",
+     "start": 35,
+     "end": 41,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-CL-04-01",
+     "task_id": "CL-04",
+     "start": 45,
+     "end": 51,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-01-01",
+     "task_id": "MT-01",
+     "start": 59,
+     "end": 65,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-02-01",
+     "task_id": "MT-02",
+     "start": 69,
+     "end": 75,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-03-01",
+     "task_id": "MT-03",
+     "start": 78,
+     "end": 84,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-03-02",
+     "task_id": "MT-03",
+     "start": 78,
+     "end": 89,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-04-01",
+     "task_id": "MT-04",
+     "start": 93,
+     "end": 99,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-06-01",
+     "task_id": "MT-06",
+     "start": 104,
+     "end": 110,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-07-01",
+     "task_id": "MT-07",
+     "start": 114,
+     "end": 120,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-08-01",
+     "task_id": "MT-08",
+     "start": 123,
+     "end": 129,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-09-01",
+     "task_id": "MT-09",
+     "start": 132,
+     "end": 138,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-09-02",
+     "task_id": "MT-09",
+     "start": 132,
+     "end": 143,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-10-01",
+     "task_id": "MT-10",
+     "start": 147,
+     "end": 153,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-10-02",
+     "task_id": "MT-10",
+     "start": 147,
+     "end": 158,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-10-03",
+     "task_id": "MT-10",
+     "start": 147,
+     "end": 160,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-10-04",
+     "task_id": "MT-10",
+     "start": 147,
+     "end": 164,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-10-04B",
+     "task_id": "MT-10",
+     "start": 147,
+     "end": 164,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-10-05",
+     "task_id": "MT-10",
+     "start": 147,
+     "end": 167,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-11-01",
+     "task_id": "MT-11",
+     "start": 170,
+     "end": 177,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-12-01",
+     "task_id": "MT-12",
+     "start": 180,
+     "end": 188,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-13-01",
+     "task_id": "MT-13",
+     "start": 190,
+     "end": 197,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-15-01",
+     "task_id": "MT-15",
+     "start": 201,
+     "end": 209,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-17-01",
+     "task_id": "MT-17",
+     "start": 212,
+     "end": 218,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-SI-03-01",
+     "task_id": "SI-03",
+     "start": 227,
+     "end": 234,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-SI-04-01",
+     "task_id": "SI-04",
+     "start": 236,
+     "end": 243,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-SI-09-01",
+     "task_id": "SI-09",
+     "start": 249,
+     "end": 256,
+     "status": "planned"
+    }
+   ],
+   "plan_item_ids": [
+    "MT10INS1",
+    "MT10INS2",
+    "CL01",
+    "CL02",
+    "CL03",
+    "CL04",
+    "MT01",
+    "MT02",
+    "MT03a",
+    "MT03b",
+    "MT04",
+    "MT06",
+    "MT07",
+    "MT08",
+    "MT09a",
+    "MT09b",
+    "MT10a",
+    "MT10b",
+    "MT10c",
+    "MT11",
+    "MT12",
+    "MT13",
+    "MT15",
+    "MT17",
+    "SI03",
+    "SI04",
+    "SI09",
+    "MT10R33",
+    "MT10R34",
+    "MT10R35"
+   ]
+  },
+  "new": {
+   "label": "V2.3.3",
+   "requirement_total": 31,
+   "requirement_by_doc_status": {
+    "CoverLetter|no_change": 1,
+    "CoverLetter|planned": 4,
+    "Manuscript|planned": 23,
+    "SI|planned": 3
+   },
+   "plan_items_total": 30,
+   "plan_items_by_document": {
+    "Manuscript": 23,
+    "Reviewers": 4,
+    "SI": 3
+   },
+   "plan_targets_total": 44,
+   "plan_targets_by_document": {
+    "Manuscript": 31,
+    "Reviewers": 7,
+    "SI": 6
+   },
+   "requirements": [
+    {
+     "id": "REQ-CL-01-A",
+     "task_id": "CL-01",
+     "start": 15,
+     "end": 23,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-CL-02-A",
+     "task_id": "CL-02",
+     "start": 25,
+     "end": 31,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-CL-02-B",
+     "task_id": "CL-02",
+     "start": 25,
+     "end": 33,
+     "status": "no_change"
+    },
+    {
+     "id": "REQ-CL-03-A",
+     "task_id": "CL-03",
+     "start": 35,
+     "end": 43,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-CL-04-A",
+     "task_id": "CL-04",
+     "start": 45,
+     "end": 53,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-01-A",
+     "task_id": "MT-01",
+     "start": 59,
+     "end": 67,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-02-A",
+     "task_id": "MT-02",
+     "start": 69,
+     "end": 76,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-03-A",
+     "task_id": "MT-03",
+     "start": 78,
+     "end": 84,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-03-B",
+     "task_id": "MT-03",
+     "start": 78,
+     "end": 91,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-04-A",
+     "task_id": "MT-04",
+     "start": 93,
+     "end": 100,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-06-A",
+     "task_id": "MT-06",
+     "start": 104,
+     "end": 112,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-07-A",
+     "task_id": "MT-07",
+     "start": 114,
+     "end": 121,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-08-A",
+     "task_id": "MT-08",
+     "start": 123,
+     "end": 130,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-09-A",
+     "task_id": "MT-09",
+     "start": 132,
+     "end": 138,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-09-B",
+     "task_id": "MT-09",
+     "start": 132,
+     "end": 145,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-10-A",
+     "task_id": "MT-10",
+     "start": 147,
+     "end": 153,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-10-B",
+     "task_id": "MT-10",
+     "start": 147,
+     "end": 158,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-10-C",
+     "task_id": "MT-10",
+     "start": 147,
+     "end": 160,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-10-D1",
+     "task_id": "MT-10",
+     "start": 147,
+     "end": 163,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-10-D2",
+     "task_id": "MT-10",
+     "start": 147,
+     "end": 164,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-10-D3",
+     "task_id": "MT-10",
+     "start": 147,
+     "end": 165,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-10-D4",
+     "task_id": "MT-10",
+     "start": 147,
+     "end": 166,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-10-D5",
+     "task_id": "MT-10",
+     "start": 147,
+     "end": 167,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-11-A",
+     "task_id": "MT-11",
+     "start": 170,
+     "end": 178,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-12-A",
+     "task_id": "MT-12",
+     "start": 180,
+     "end": 188,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-13-A",
+     "task_id": "MT-13",
+     "start": 190,
+     "end": 197,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-15-A",
+     "task_id": "MT-15",
+     "start": 201,
+     "end": 209,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-MT-17-A",
+     "task_id": "MT-17",
+     "start": 212,
+     "end": 219,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-SI-03-A",
+     "task_id": "SI-03",
+     "start": 227,
+     "end": 234,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-SI-04-A",
+     "task_id": "SI-04",
+     "start": 236,
+     "end": 244,
+     "status": "planned"
+    },
+    {
+     "id": "REQ-SI-09-A",
+     "task_id": "SI-09",
+     "start": 249,
+     "end": 256,
+     "status": "planned"
+    }
+   ],
+   "plan_item_ids": [
+    "R-CL-01",
+    "R-CL-02",
+    "R-CL-03",
+    "R-CL-04",
+    "R-MT-01",
+    "R-MT-02",
+    "R-MT-03a",
+    "R-MT-03b",
+    "R-MT-04",
+    "R-MT-06",
+    "R-MT-07",
+    "R-MT-08",
+    "R-MT-09a",
+    "R-MT-09b",
+    "R-MT-10a",
+    "R-MT-10b",
+    "R-MT-10c",
+    "R-MT-11",
+    "R-MT-12",
+    "R-MT-13",
+    "R-MT-15",
+    "R-MT-17",
+    "R-MT-10d3",
+    "R-MT-10d4",
+    "R-MT-10d5",
+    "R-MT-10d1",
+    "R-MT-10d2",
+    "R-SI-03",
+    "R-SI-04",
+    "R-SI-09"
+   ]
+  },
+  "explanation": "Two extra atomic requirements: the three bibliography renumber operations were recorded as three separate requirements (REQ-MT-10-D3/D4/D5) instead of being grouped under one prior requirement, and the two insertions were recorded as D1/D2. Two fewer physical targets: two redundant Pass-2 format-only targets were no longer needed (MT-09b alpha italic is inherited from the source run; MT-10b exponent formatting is preserved by the validated replacement_format_map). No requested operation was dropped, merged into an untraceable target, or reclassified as no_change without evidence; the only no_change is the CL-02 conditional gamma check, present with source evidence in both rounds.",
+  "all_operations_covered": true
+ }
+}
