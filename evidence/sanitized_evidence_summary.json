@@ -1,0 +1,77 @@
+{
+  "task": "PR #6 default-call blind test, 2026-11-30",
+  "source": {
+    "repository": "Tuzhidingdong/co_reviewer",
+    "branch": "main",
+    "merge_commit": "8e3d0cc1d7c4fec110f3aa41765290f170e35bf2",
+    "ci_run_id": 46382517344,
+    "ci_jobs_all_success": true
+  },
+  "clean_checkout": {
+    "path": "E:\\skills_maker\\Co_reviewer_deploy_8e3d0cc",
+    "head": "8e3d0cc1d7c4fec110f3aa41765290f170e35bf2",
+    "status": "clean",
+    "file_sha256": {
+      "SKILL.md": "3ffb19bab9f20a9eb367df4cf871c216cfabce3d55cc702ed7e253f06b47b43d",
+      ".agent/workflows/co-reviewer.md": "1fcc08f93b800aa0a28c9924bbe9e00a5c385079be5c885f0060119095f9931e",
+      "scripts/co_reviewer_cli.py": "7f6a54961734f2fd8c91fc094e982c0ad64dde79bc22124e7bd5f00e5569c325",
+      "scripts/Invoke-CoReviewerBatch.ps1": "a346d4b65106f69a798ef0d925ad4907121a6f6460b93621c4f8c0746126f5e5"
+    }
+  },
+  "deployment": {
+    "target": "E:\\Writting\\.agents\\skills\\co-reviewer",
+    "before_version": "V2.3.2 RC",
+    "after_version": "V2.3.3 RC",
+    "rollback_snapshot": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\co_reviewer_deploy_rollback_20261130_090500",
+    "author_override_used": false,
+    "default_author": "Wang Chunli",
+    "dirty_worktrees_untouched": [
+      "E:\\skills_maker\\Co_reviewer",
+      "E:\\skills_maker\\Co_reviewer_mt11_pathB_f8b7132"
+    ]
+  },
+  "inputs": {
+    "before_equals_after": true,
+    "files": [
+      {"role": "Main", "sha256": "2c7f55b85721f1f73acf300e25367bdcc202e25f9ad3feb3e5cf0205c0dfa051", "bytes": 4478596},
+      {"role": "CoverLetter", "sha256": "9fbf54eba50d7080405babc6630640077f7ad88d0654ffb64b54499156964cd5", "bytes": 29744},
+      {"role": "SI", "sha256": "bdd617faa4aa158e038f7ab32cae0aa6d2763088928ff555a4199b8f58f84c78", "bytes": 5001910},
+      {"role": "Instructions", "sha256": "d544523bf733add1bfeff5fc4d0112ba9caacaada592652268d3051c30fcdb5f", "bytes": 22692}
+    ]
+  },
+  "round": {
+    "parent": "E:\\Writting\\Capillary_bridge\\08\\co_reviewer_runs\\real_docx_blindtest_wang_chunli_defaultcall_20261130",
+    "round": "round-20261130-165909-b683baee",
+    "atomic_requirements": 47,
+    "revision_items": 30,
+    "targets": 45,
+    "preflight": "45/45",
+    "apply": "Reviewers 7/7, Manuscript 32/32, SI 6/6",
+    "verify": "45/45 verified, 0 failed",
+    "markup_audit": "194 total, 194 passed, 0 failed, 0 unresolved, gate PASS",
+    "final_gate": {"verdict": "READY", "status": "PATCH_READY", "verification_scope": "patch", "round_status": "NOT_VERIFIED", "exit_code": 0}
+  },
+  "revision_authors_ooXML": {
+    "Reviewers_marked.docx": {"w:ins": 4, "w:del": 4, "w:rPrChange": 11, "author": "Wang Chunli"},
+    "Manuscript_marked.docx": {"w:ins": 23, "w:del": 21, "w:rPrChange": 35, "author": "Wang Chunli"},
+    "SI_marked.docx": {"w:ins": 3, "w:del": 3, "w:rPrChange": 13, "author": "Wang Chunli"},
+    "missing_or_empty_author": 0,
+    "legacy_author_labels": 0
+  },
+  "word_com": {
+    "version": "16.0", "build": "16.0.17932", "os": "Windows 11 10.0.26200",
+    "total_revisions": 77,
+    "by_type": {"insert": 23, "delete": 21, "formatting": 33},
+    "all_authors": "Wang Chunli",
+    "screenshot": "evidence/word_ui_author_balloons_redacted.png"
+  },
+  "delivered_docx_sha256": {
+    "Reviewers_marked.docx": "309c1023b62b545abdac8c60cfbe941102287596d93bc2f8b3541db3efe05622",
+    "Reviewers_clean.docx": "b739340014c620ac5661cf47754dc06447751246346ac7017141db5f123d0c16",
+    "Manuscript_marked.docx": "a0e5808dc1c2f1b81ba3a530c342f82feea28bac39717c62f6a7bf82ff187540",
+    "Manuscript_clean.docx": "3b8d8a0d7c8a1779e4891c9d54f637653fa36834f205f4409af9be63e24f4581",
+    "SI_marked.docx": "127bebd2eb1bf6c7a12dd4cd9655d5010f5a0686211c2ef19e4da821ada608a2",
+    "SI_clean.docx": "66cc4aa419673ff3413191145ba36f6a6029a20a845c2558c1605c37d44092c2"
+  },
+  "status": "READY / PATCH_READY; round_status=NOT_VERIFIED; no blockers"
+}
