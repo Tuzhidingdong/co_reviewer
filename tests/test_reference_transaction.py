@@ -1991,8 +1991,13 @@ class ReferenceTransactionTests(unittest.TestCase):
         merged = normalized
 
         bad_map = self._composite_merged_plan(case, format_map=[
-            {"replacement_start": 0, "replacement_end": 20, "source_offset": 0},
-            {"replacement_start": 20, "replacement_end": len("The new claim [37] requires careful review."), "source_offset": 24},
+            # This map is valid against the complete source Run layout, but its
+            # [14,16) segment crosses the [0,15) prose/citation projection edge.
+            {"replacement_start": 0, "replacement_end": 14, "source_offset": 0},
+            {"replacement_start": 14, "replacement_end": 16, "source_offset": 14},
+            {"replacement_start": 16, "replacement_end": 19, "source_offset": 16},
+            {"replacement_start": 19, "replacement_end": 24, "source_offset": 19},
+            {"replacement_start": 24, "replacement_end": len("The new claim [37] takes review."), "source_offset": 24},
         ])
         with self.assertRaisesRegex(ValueError, "REFERENCE_CITATION_COMPOSITE_FORMAT_MAP_UNPROJECTABLE"):
             cli.preflight_plan(bad_map)
