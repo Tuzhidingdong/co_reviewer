@@ -1,0 +1,12 @@
+{
+  "source_evidence": "round_20261130/reports/verify_report.v5.json (NOT published: contains manuscript text)",
+  "source_evidence_sha256": "762be77e052d0bf78927ef63ffb3d547086390e3dbc3dbf2e57d4746a0046405",
+  "passed": true,
+  "targets_total": 46,
+  "targets_verified": 46,
+  "targets_failed": 0,
+  "untracked_text_violations": 0,
+  "character_format_integrity_status": "PASS",
+  "format_operation_contract_integrity_status": "PASS",
+  "plan_file_basename": "revision_plan.instruction_authorized.v5.json"
+}

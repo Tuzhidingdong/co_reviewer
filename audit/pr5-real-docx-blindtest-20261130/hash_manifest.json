@@ -1,0 +1,213 @@
+{
+  "generated_utc": "2026-11-30T04:04:29.336265+00:00",
+  "code_baseline": {
+    "repository": "Tuzhidingdong/co_reviewer",
+    "branch": "feat/paragraph-insert-reference-unified-clean-20261129",
+    "required_sha": "f71975814081eee101107d53a629ff8f9ced34fb",
+    "local_clone_head": "f71975814081eee101107d53a629ff8f9ced34fb",
+    "pr5_state": "open / draft / unmerged",
+    "pr5_head_sha": "f71975814081eee101107d53a629ff8f9ced34fb",
+    "pr5_base_sha": "93fbf1ecdb6591a7b10e771efa2b7fe85a6c6fd2",
+    "ci_run_url": "https://github.com/Tuzhidingdong/co_reviewer/actions/runs/46339408262",
+    "ci_status": "completed",
+    "ci_conclusion": "success"
+  },
+  "originals": [
+    {
+      "name": "Cover_Letter_Nature_Water.docx",
+      "size": 29744,
+      "sha256_before": "9fbf54eba50d7080405babc6630640077f7ad88d0654ffb64b54499156964cd5",
+      "sha256_after": "9fbf54eba50d7080405babc6630640077f7ad88d0654ffb64b54499156964cd5",
+      "unchanged": true
+    },
+    {
+      "name": "SI_water_WangChunli_clean.docx",
+      "size": 5001910,
+      "sha256_before": "bdd617faa4aa158e038f7ab32cae0aa6d2763088928ff555a4199b8f58f84c78",
+      "sha256_after": "bdd617faa4aa158e038f7ab32cae0aa6d2763088928ff555a4199b8f58f84c78",
+      "unchanged": true
+    },
+    {
+      "name": "art_file_water_WangChunli_clean.docx",
+      "size": 4478596,
+      "sha256_before": "2c7f55b85721f1f73acf300e25367bdcc202e25f9ad3feb3e5cf0205c0dfa051",
+      "sha256_after": "2c7f55b85721f1f73acf300e25367bdcc202e25f9ad3feb3e5cf0205c0dfa051",
+      "unchanged": true
+    },
+    {
+      "name": "text_revision_instructions.txt",
+      "size": 22692,
+      "sha256_before": "d544523bf733add1bfeff5fc4d0112ba9caacaada592652268d3051c30fcdb5f",
+      "sha256_after": "d544523bf733add1bfeff5fc4d0112ba9caacaada592652268d3051c30fcdb5f",
+      "unchanged": true
+    }
+  ],
+  "originals_all_unchanged": true,
+  "delivered_outputs": [
+    {
+      "name": "Cover_Letter_Nature_Water_clean.docx",
+      "size": 26724,
+      "sha256": "b739340014c620ac5661cf47754dc06447751246346ac7017141db5f123d0c16"
+    },
+    {
+      "name": "Cover_Letter_Nature_Water_clean.pdf",
+      "size": 134172,
+      "sha256": "0385c875d468a7a7adddf04cd3dab7b5a948fbbc869d225539f18557abea73cc"
+    },
+    {
+      "name": "Cover_Letter_Nature_Water_marked.docx",
+      "size": 27115,
+      "sha256": "bffa18805b5c3d6c39fc654aa74c559ea3e000dfc82b610e2637608ce12608f5"
+    },
+    {
+      "name": "Cover_Letter_Nature_Water_marked.pdf",
+      "size": 134392,
+      "sha256": "bdb27b1e4ab14cbc443dce6dcdb9cc9fc28ad7183dea87b40d8a405bca00377e"
+    },
+    {
+      "name": "SI_water_WangChunli_clean.docx",
+      "size": 5002211,
+      "sha256": "66cc4aa419673ff3413191145ba36f6a6029a20a845c2558c1605c37d44092c2"
+    },
+    {
+      "name": "SI_water_WangChunli_clean.pdf",
+      "size": 1315741,
+      "sha256": "a5046cbd70cf5e8e1106465003f0d0534b4d36cef7327db79e6df28560de987f"
+    },
+    {
+      "name": "SI_water_WangChunli_marked.docx",
+      "size": 5002630,
+      "sha256": "566474461d27635963c73192435b0530ad3a406c8590ebe11f7c5bc08fd708c4"
+    },
+    {
+      "name": "SI_water_WangChunli_marked.pdf",
+      "size": 1315747,
+      "sha256": "43f5e3f7adeecd6d5e30cceeec19740e71c9e57e0c8606418f556055001b553f"
+    },
+    {
+      "name": "art_file_water_WangChunli_clean.docx",
+      "size": 4479283,
+      "sha256": "6493b998d141959dc9aa09d7a40a824521a6d10e0bf13e4c4e1d1857ee68e847"
+    },
+    {
+      "name": "art_file_water_WangChunli_clean.pdf",
+      "size": 2520417,
+      "sha256": "834327b888ecd97375c9a1f220bd9aeac436badb7a26547e6969e142f2829c16"
+    },
+    {
+      "name": "art_file_water_WangChunli_marked.docx",
+      "size": 4482374,
+      "sha256": "ce000fabf6769a21020319796480ede86f889890d8cdc042a943ab62959e9d6d"
+    },
+    {
+      "name": "art_file_water_WangChunli_marked.pdf",
+      "size": 2521412,
+      "sha256": "03505ce8e8ac9ef83fecb991df6b01a1fa5fa75dffeac7b814c0841333d02bf6"
+    }
+  ],
+  "evidence_files_local_not_published": [
+    {
+      "relative_name": "FINAL_REPORT.md",
+      "size": 9557,
+      "sha256": "ade1b2dc3c6ca5442749a12a638b597e85f5119a16025cb06d6a905bfb569720"
+    },
+    {
+      "relative_name": "reports/final_gate_report.json",
+      "size": 5766,
+      "sha256": "275af5544babccb9d44c8986ef360bd5faa0c4141c793c90f77447b70401c484"
+    },
+    {
+      "relative_name": "reports/verify_report.v5.json",
+      "size": 234466,
+      "sha256": "762be77e052d0bf78927ef63ffb3d547086390e3dbc3dbf2e57d4746a0046405"
+    },
+    {
+      "relative_name": "reports/integrity_hashes.json",
+      "size": 5549,
+      "sha256": "fa664c796a1cade48c25ce80390e13c12d703b67767cbe06f216fbe8bfa6e688"
+    },
+    {
+      "relative_name": "reports/content_verification.json",
+      "size": 4526,
+      "sha256": "76f93f7a54cf603c604725e39624245a6dd9234561a1ced3c27051529be42794"
+    },
+    {
+      "relative_name": "reports/format_verification.json",
+      "size": 9446,
+      "sha256": "c5c7c7152c77f879c1cbf41e1409b7fb6ab085a4e1279516960d849f9e65019d"
+    },
+    {
+      "relative_name": "reports/revision_apply_report.v5.json",
+      "size": 861709,
+      "sha256": "1eacdfd0cb1df9647ee037685dd65dee4aae42bca52fd52d629e3bddc2d41dbb"
+    },
+    {
+      "relative_name": "reports/preflight_report.v5.json",
+      "size": 1713870,
+      "sha256": "b51125c283a5859b83a02102d8a10890d36aa3f126dc68e07054d9a6f0894889"
+    },
+    {
+      "relative_name": "plan/instruction_coverage.v5.json",
+      "size": 47358,
+      "sha256": "4cfa46dff92c68ada9761d487fbcd5094a5b07699574f4632a00891d26ef2d82"
+    },
+    {
+      "relative_name": "plan/instruction_analysis.json",
+      "size": 41937,
+      "sha256": "f96cccf2c2b51cb853321ce352b074d8d82407f8d2b049d32f0b82cf68f03b1a"
+    },
+    {
+      "relative_name": "plan/intents.v5.json",
+      "size": 38055,
+      "sha256": "177acac451572881c30d3b0ff0392578e836b2188f288aeea07442edf3525431"
+    },
+    {
+      "relative_name": "plan/revision_plan.instruction_authorized.v5.json",
+      "size": 155811,
+      "sha256": "37e075ed963ab330492b4d9da8eabbd7e6ed7acbdfdfce314e512662d147fb7d"
+    },
+    {
+      "relative_name": "plan/instruction_authorization_assessment.v5.json",
+      "size": 4742,
+      "sha256": "a88deb1068bd3abba1e7cc834091ab8f700c189ad4415a61b13e941a1cd06b65"
+    },
+    {
+      "relative_name": "plan/instruction_based_authorization.v5.json",
+      "size": 27316,
+      "sha256": "3aeba4c4773b8bad62bcdb6a470c656b1e0687981365ac8d9924b655f041031e"
+    },
+    {
+      "relative_name": "logs/RUN_LOG.md",
+      "size": 3707,
+      "sha256": "02cc659e73c45c120c31cccc47a43870a17f67bc3c50774984f8fd6995ca90c7"
+    }
+  ],
+  "final_gate": {
+    "verdict": "READY",
+    "status": "PATCH_READY",
+    "verification_scope": "patch",
+    "round_status": "NOT_VERIFIED",
+    "blockers": 0,
+    "documents_checked": 6,
+    "gates": {
+      "instruction_coverage": "PASS",
+      "verify": "PASS",
+      "instruction_lifecycle": "PASS",
+      "character_format_integrity": "PASS",
+      "format_operation_contract": "PASS",
+      "docx_quality": "PASS",
+      "word_com_pdf": "PASS",
+      "zero_silent_fallback": "PASS"
+    }
+  },
+  "authorization": {
+    "type": "instruction_based_authorization",
+    "status": "authorized",
+    "authorized_targets": 46,
+    "source_instruction_sha256": "d544523bf733add1bfeff5fc4d0112ba9caacaada592652268d3051c30fcdb5f",
+    "assessment_status": "eligible",
+    "problem_arrays_empty": true
+  },
+  "content_check_all_pass": true,
+  "format_check_all_pass": true
+}
