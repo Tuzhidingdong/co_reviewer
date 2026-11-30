@@ -13,7 +13,7 @@ param(
     [string]$RunsDirectory,
     [string]$PythonExe = "python.exe",
     [string]$Actor = "Human Author",
-    [string]$Author = "Co_Reviewer"
+    [string]$Author = "Wang Chunli"
 )
 $ErrorActionPreference = "Stop"
 

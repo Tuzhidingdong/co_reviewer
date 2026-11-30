@@ -277,10 +277,10 @@ Replace `<patch-id>` with the IDs printed in the batch plan. Both task-scope aut
 Apply only the approved snapshot:
 
 ```powershell
-python scripts/co_reviewer_cli.py apply --plan (Join-Path $batchDir "revision_plan.approved.json") --revision-ledger $revisionLedger --author "<author-name>"
+python scripts/co_reviewer_cli.py apply --plan (Join-Path $batchDir "revision_plan.approved.json") --revision-ledger $revisionLedger
 ```
 
-The CLI writes a separate Marked DOCX for each affected document role under the immutable batch's `documents/` folder and creates `revision_plan.applied.json` plus an Apply report. Inputs are never overwritten. Every textual change must be native Word Track Changes: deletions inside `w:del/w:delText` and insertions inside `w:ins/w:t`. Font color or direct XML text replacement is not a substitute.
+The default native Track Changes author is `Wang Chunli`. Routine Apply calls must use this default; do not pass a different `--author` value unless the user explicitly requests another revision identity. The CLI writes a separate Marked DOCX for each affected document role under the immutable batch's `documents/` folder and creates `revision_plan.applied.json` plus an Apply report. Inputs are never overwritten. Every textual change must be native Word Track Changes: deletions inside `w:del/w:delText` and insertions inside `w:ins/w:t`. Font color or direct XML text replacement is not a substitute.
 
 Never use python-docx, raw XML text replacement, another writer, or Word with Track Changes disabled to edit a Marked deliverable. Unsupported targets must be refused and reported.
 

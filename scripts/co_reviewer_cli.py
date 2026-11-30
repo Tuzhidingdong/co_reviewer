@@ -12583,7 +12583,7 @@ def build_parser():
     ap.add_argument("--actor", default="Human Author", help="Recorded approver label.")
     ap.set_defaults(func=cmd_approve_plan)
     a = sub.add_parser("apply", help="Apply a human-approved or instruction-authorized plan to separate DOCX output files.")
-    a.add_argument("--plan", required=True); a.add_argument("--author", default="Co_Reviewer")
+    a.add_argument("--plan", required=True); a.add_argument("--author", default="Wang Chunli")
     a.add_argument("--report", help="Apply report path; defaults inside the plan's batch directory when applicable.")
     a.add_argument("--revision-ledger", help="Synchronize Patch state/events into a v0.5.1 RevisionLedger after apply.")
     a.add_argument("--instruction-coverage", help="Required with instruction_based plans.")
