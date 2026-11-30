@@ -1,0 +1,188 @@
+{
+  "schema_version": "1.0",
+  "code_head": "f71975814081eee101107d53a629ff8f9ced34fb",
+  "ci_run": "46339408262",
+  "sha_rows": [
+    {
+      "artifact": "main_source_docx",
+      "path": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\art_file_water_WangChunli_clean.docx",
+      "expected_sha256": "2c7f55b85721f1f73acf300e25367bdcc202e25f9ad3feb3e5cf0205c0dfa051",
+      "actual_sha256": "2c7f55b85721f1f73acf300e25367bdcc202e25f9ad3feb3e5cf0205c0dfa051",
+      "exists": true,
+      "bytes": 4478596,
+      "ok": true
+    },
+    {
+      "artifact": "cover_source_docx",
+      "path": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\Cover_Letter_Nature_Water.docx",
+      "expected_sha256": "9fbf54eba50d7080405babc6630640077f7ad88d0654ffb64b54499156964cd5",
+      "actual_sha256": "9fbf54eba50d7080405babc6630640077f7ad88d0654ffb64b54499156964cd5",
+      "exists": true,
+      "bytes": 29744,
+      "ok": true
+    },
+    {
+      "artifact": "si_source_docx",
+      "path": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\input\\SI_water_WangChunli_clean.docx",
+      "expected_sha256": "bdd617faa4aa158e038f7ab32cae0aa6d2763088928ff555a4199b8f58f84c78",
+      "actual_sha256": "bdd617faa4aa158e038f7ab32cae0aa6d2763088928ff555a4199b8f58f84c78",
+      "exists": true,
+      "bytes": 5001910,
+      "ok": true
+    },
+    {
+      "artifact": "authorized_plan",
+      "path": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\candidate\\revision_plan.authorized.json",
+      "expected_sha256": "7f7ccf72dd0a5f165a2d9e03ec1050af0e270e49b84cf8ba5f11182af516ac0f",
+      "actual_sha256": "7f7ccf72dd0a5f165a2d9e03ec1050af0e270e49b84cf8ba5f11182af516ac0f",
+      "exists": true,
+      "bytes": 148675,
+      "ok": true
+    },
+    {
+      "artifact": "receipt_file",
+      "path": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\candidate\\instruction_based_authorization.json",
+      "expected_sha256": "219fba9bd7eed96222c1bc15f9787e50b80762eb9e26b870d72d2e25681f2223",
+      "actual_sha256": "219fba9bd7eed96222c1bc15f9787e50b80762eb9e26b870d72d2e25681f2223",
+      "exists": true,
+      "bytes": 24715,
+      "ok": true
+    },
+    {
+      "artifact": "apply_report",
+      "path": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\reports\\apply_report.json",
+      "expected_sha256": "d9985c15e4d76f03ac282d69e7ec6162722c307ae3dceaf7f8a34871ecd60e70",
+      "actual_sha256": "d9985c15e4d76f03ac282d69e7ec6162722c307ae3dceaf7f8a34871ecd60e70",
+      "exists": true,
+      "bytes": 816837,
+      "ok": true
+    },
+    {
+      "artifact": "marked_cover",
+      "path": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\CoverLetter.R11.marked.docx",
+      "expected_sha256": "ee95526d36da4b04bcf23c7aff49bf8d7900fd025a0a40982e71652b1cacf2c2",
+      "actual_sha256": "ee95526d36da4b04bcf23c7aff49bf8d7900fd025a0a40982e71652b1cacf2c2",
+      "exists": true,
+      "bytes": 27143,
+      "ok": true
+    },
+    {
+      "artifact": "marked_manuscript",
+      "path": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\Manuscript.R11.marked.docx",
+      "expected_sha256": "da2ff8c150d34e1318367e4d7a3e2d54d34be45cf85ec49dc6cb4f09eeda9cf5",
+      "actual_sha256": "da2ff8c150d34e1318367e4d7a3e2d54d34be45cf85ec49dc6cb4f09eeda9cf5",
+      "exists": true,
+      "bytes": 4482296,
+      "ok": true
+    },
+    {
+      "artifact": "marked_si",
+      "path": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\output\\SI.R11.marked.docx",
+      "expected_sha256": "342519040380e89caa725da5034ffd0948a6932850f4e06fc59a1ec1f76f8c11",
+      "actual_sha256": "342519040380e89caa725da5034ffd0948a6932850f4e06fc59a1ec1f76f8c11",
+      "exists": true,
+      "bytes": 5002603,
+      "ok": true
+    },
+    {
+      "artifact": "original_r13_verify_report",
+      "path": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\reports\\verify_report_r13.json",
+      "expected_sha256": "6f3071bef214251e3c732d7d823653d3729b2417a5b789210276160480001086",
+      "actual_sha256": "6f3071bef214251e3c732d7d823653d3729b2417a5b789210276160480001086",
+      "exists": true,
+      "bytes": 224733,
+      "ok": true
+    },
+    {
+      "artifact": "instruction_coverage",
+      "path": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\instruction_coverage.json",
+      "expected_sha256": "87ee3324c161d43d2cd00b764c783c92d3feaa5c7b6f20095293ba6097accfb5",
+      "actual_sha256": "87ee3324c161d43d2cd00b764c783c92d3feaa5c7b6f20095293ba6097accfb5",
+      "exists": true,
+      "bytes": 59113,
+      "ok": true
+    },
+    {
+      "artifact": "instruction_analysis",
+      "path": "E:\\Writting\\CoReviewer_BlindTest_20261129\\Round_01\\instruction_analysis.json",
+      "expected_sha256": "d171cea6a9e50543f225301ba158f7465986d60e93d466bef0b324454c034b51",
+      "actual_sha256": "d171cea6a9e50543f225301ba158f7465986d60e93d466bef0b324454c034b51",
+      "exists": true,
+      "bytes": 52399,
+      "ok": true
+    },
+    {
+      "artifact": "original_instruction_source",
+      "path": "E:\\Writting\\Capillary_bridge\\08\\pre_revision_backup_20261127\\text_revision_instructions.txt",
+      "expected_sha256": "d544523bf733add1bfeff5fc4d0112ba9caacaada592652268d3051c30fcdb5f",
+      "actual_sha256": "d544523bf733add1bfeff5fc4d0112ba9caacaada592652268d3051c30fcdb5f",
+      "exists": true,
+      "bytes": 22692,
+      "ok": true
+    }
+  ],
+  "mismatches": [],
+  "manifest_checks": {
+    "execution_package_summary": {
+      "plan_sha_match": true,
+      "receipt_sha_match": true,
+      "instruction_sha_match": true,
+      "inputs_all_exist": true,
+      "outputs_in_r11": true
+    },
+    "apply_summary": {
+      "apply_report_sha_match": true,
+      "documents": [
+        {
+          "name": "CoverLetter.R11.marked.docx",
+          "sha_match": true,
+          "bytes_match": true
+        },
+        {
+          "name": "Manuscript.R11.marked.docx",
+          "sha_match": true,
+          "bytes_match": true
+        },
+        {
+          "name": "SI.R11.marked.docx",
+          "sha_match": true,
+          "bytes_match": true
+        }
+      ],
+      "targets_applied": 44,
+      "targets_failed": 0
+    },
+    "path_audit": {
+      "validator_errors": [],
+      "targets": 44,
+      "inputs_ok": true,
+      "outputs_in_r11": true,
+      "auth_status": "authorized",
+      "auth_plan_sha_match": true,
+      "target_rows": 44,
+      "input_paths_ok": true,
+      "input_paths_match_plan": true
+    },
+    "authorization_verifier": {
+      "errors": [],
+      "status": "authorized",
+      "authorized_targets": 44
+    },
+    "Round_01_baseline": {
+      "files": 77,
+      "changed": 0,
+      "details": []
+    },
+    "R11_preexisting_baseline": {
+      "files": 25,
+      "changed": 0,
+      "details": []
+    },
+    "round01_after_report": {
+      "count": 77,
+      "changed": 0
+    },
+    "verify_output_absent": true
+  },
+  "verdict": "PASS"
+}

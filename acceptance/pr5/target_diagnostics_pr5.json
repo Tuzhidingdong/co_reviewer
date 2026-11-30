@@ -1,0 +1,338 @@
+{
+  "schema_version": "1.0",
+  "note": "Redacted: only offsets, single characters, run format state and field names; no full manuscript text.",
+  "targets": {
+    "REV-MT08-A": {
+      "p_idx": 24,
+      "replacement_start_in_paragraph": 1522,
+      "ooxml_probes": [
+        {
+          "offset": 1585,
+          "char": "2",
+          "run_start": 1585,
+          "run_end": 1586,
+          "run_text_redacted": "2",
+          "vertAlign": "subscript",
+          "inserted": true,
+          "replacement_offset": 63
+        },
+        {
+          "offset": 1594,
+          "char": "v",
+          "run_start": 1594,
+          "run_end": 1595,
+          "run_text_redacted": "v",
+          "vertAlign": null,
+          "inserted": true,
+          "replacement_offset": 72
+        },
+        {
+          "offset": 1595,
+          "char": "O",
+          "run_start": 1595,
+          "run_end": 1596,
+          "run_text_redacted": "O",
+          "vertAlign": "subscript",
+          "inserted": true,
+          "replacement_offset": 73
+        },
+        {
+          "offset": 1596,
+          "char": "2",
+          "run_start": 1596,
+          "run_end": 1597,
+          "run_text_redacted": "2",
+          "vertAlign": "subscript",
+          "inserted": true,
+          "replacement_offset": 74
+        },
+        {
+          "offset": 1597,
+          "char": ")",
+          "run_start": 1597,
+          "run_end": 1625,
+          "run_text_redacted": ")",
+          "vertAlign": null,
+          "inserted": true,
+          "replacement_offset": 75
+        }
+      ],
+      "before_r13": {
+        "0": null,
+        "1": null
+      },
+      "after_pr5": {
+        "0": {
+          "status": "verified",
+          "reason": null,
+          "script_scope_integrity": {
+            "checked": true,
+            "passed": true,
+            "errors": []
+          },
+          "script_integrity": {
+            "expected": [
+              [
+                63,
+                "subscript"
+              ],
+              [
+                73,
+                "subscript"
+              ],
+              [
+                74,
+                "subscript"
+              ],
+              [
+                103,
+                "superscript"
+              ],
+              [
+                104,
+                "superscript"
+              ],
+              [
+                160,
+                "superscript"
+              ],
+              [
+                161,
+                "superscript"
+              ],
+              [
+                250,
+                "superscript"
+              ],
+              [
+                251,
+                "superscript"
+              ]
+            ],
+            "preserved_offsets": [
+              63,
+              73,
+              74,
+              103,
+              104,
+              160,
+              161,
+              250,
+              251
+            ],
+            "unexpected_script_tokens": [],
+            "lost_tokens": [],
+            "failure_reason": null
+          },
+          "character_format_integrity": {
+            "status": "PASS",
+            "passed": true,
+            "checked_characters": 562,
+            "violations": []
+          }
+        },
+        "1": {
+          "status": "verified",
+          "reason": null,
+          "script_scope_integrity": {
+            "checked": false,
+            "passed": true,
+            "errors": []
+          },
+          "script_integrity": {
+            "expected": [
+              [
+                63,
+                "subscript"
+              ],
+              [
+                73,
+                "subscript"
+              ],
+              [
+                74,
+                "subscript"
+              ],
+              [
+                103,
+                "superscript"
+              ],
+              [
+                104,
+                "superscript"
+              ],
+              [
+                160,
+                "superscript"
+              ],
+              [
+                161,
+                "superscript"
+              ],
+              [
+                250,
+                "superscript"
+              ],
+              [
+                251,
+                "superscript"
+              ]
+            ],
+            "preserved_offsets": [
+              63,
+              73,
+              74,
+              103,
+              104,
+              160,
+              161,
+              250,
+              251
+            ],
+            "unexpected_script_tokens": [],
+            "lost_tokens": [],
+            "failure_reason": null
+          },
+          "character_format_integrity": {
+            "status": "PASS",
+            "passed": true,
+            "checked_characters": 562,
+            "violations": []
+          }
+        }
+      },
+      "acceptance": "offset 73 'O' subscript expected and preserved in both marked and clean; no spread to baseline neighbours"
+    },
+    "REV-MT10-B": {
+      "p_idx": 28,
+      "replacement_start_in_paragraph": 135,
+      "ooxml_probes": [
+        {
+          "offset": 162,
+          "char": "2",
+          "run_start": 162,
+          "run_end": 163,
+          "run_text_redacted": "2",
+          "vertAlign": "subscript",
+          "inserted": true,
+          "replacement_offset": 27
+        },
+        {
+          "offset": 163,
+          "char": "O",
+          "run_start": 163,
+          "run_end": 194,
+          "run_text_redacted": "O",
+          "vertAlign": null,
+          "inserted": true,
+          "replacement_offset": 28
+        }
+      ],
+      "before_r13": {
+        "0": null,
+        "1": null
+      },
+      "after_pr5": {
+        "0": {
+          "status": "verified",
+          "reason": null,
+          "script_scope_integrity": {
+            "checked": true,
+            "passed": true,
+            "errors": []
+          },
+          "script_integrity": {
+            "expected": [
+              [
+                27,
+                "subscript"
+              ],
+              [
+                59,
+                "superscript"
+              ],
+              [
+                60,
+                "superscript"
+              ],
+              [
+                134,
+                "superscript"
+              ],
+              [
+                135,
+                "superscript"
+              ]
+            ],
+            "preserved_offsets": [
+              27,
+              59,
+              60,
+              134,
+              135
+            ],
+            "unexpected_script_tokens": [],
+            "lost_tokens": [],
+            "failure_reason": null
+          },
+          "character_format_integrity": {
+            "status": "PASS",
+            "passed": true,
+            "checked_characters": 334,
+            "violations": []
+          }
+        },
+        "1": {
+          "status": "verified",
+          "reason": null,
+          "script_scope_integrity": {
+            "checked": false,
+            "passed": true,
+            "errors": []
+          },
+          "script_integrity": {
+            "expected": [
+              [
+                27,
+                "subscript"
+              ],
+              [
+                59,
+                "superscript"
+              ],
+              [
+                60,
+                "superscript"
+              ],
+              [
+                134,
+                "superscript"
+              ],
+              [
+                135,
+                "superscript"
+              ]
+            ],
+            "preserved_offsets": [
+              27,
+              59,
+              60,
+              134,
+              135
+            ],
+            "unexpected_script_tokens": [],
+            "lost_tokens": [],
+            "failure_reason": null
+          },
+          "character_format_integrity": {
+            "status": "PASS",
+            "passed": true,
+            "checked_characters": 334,
+            "violations": []
+          }
+        }
+      },
+      "acceptance": "offset 27 '2' subscript expected and preserved for prose target and its bound format-only target"
+    }
+  }
+}

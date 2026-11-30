@@ -1,0 +1,1730 @@
+{
+  "schema_version": "1.0",
+  "code_head": "f71975814081eee101107d53a629ff8f9ced34fb",
+  "ci_run": "46339408262",
+  "ci_conclusion": "success",
+  "verify_report": "E:\\Writting\\CoReviewer_BlindTest_20261129\\PR3_EXECUTION_READY_R11\\reports\\verify_report_pr5.json",
+  "verify_report_sha256": "02a19d50c01f92edd5af5b0217f655b3a263e598ed898aa151553a5636eed4f2",
+  "verify_exit_code": 0,
+  "targets_total": 44,
+  "targets_verified": 44,
+  "targets_failed": 0,
+  "passed": true,
+  "untracked_text_audit": {
+    "passed": true,
+    "documents_checked": 3,
+    "violations": []
+  },
+  "failed_results": [],
+  "results_status_counts": {
+    "verified": 44
+  },
+  "targets": {
+    "REV-MT08-A:0": {
+      "pr5": {
+        "revision_item_id": "REV-MT08-A",
+        "target_index": 0,
+        "status": "verified",
+        "reason": null,
+        "script_scope_integrity": {
+          "checked": true,
+          "passed": true,
+          "errors": []
+        },
+        "script_integrity": {
+          "checked": true,
+          "passed": true,
+          "source_script_tokens": [
+            {
+              "offset": 63,
+              "vertAlign": "subscript",
+              "text": "2"
+            },
+            {
+              "offset": 73,
+              "vertAlign": "subscript",
+              "text": "O"
+            },
+            {
+              "offset": 74,
+              "vertAlign": "subscript",
+              "text": "2"
+            },
+            {
+              "offset": 103,
+              "vertAlign": "superscript",
+              "text": "-"
+            },
+            {
+              "offset": 104,
+              "vertAlign": "superscript",
+              "text": "1"
+            },
+            {
+              "offset": 160,
+              "vertAlign": "superscript",
+              "text": "-"
+            },
+            {
+              "offset": 161,
+              "vertAlign": "superscript",
+              "text": "1"
+            },
+            {
+              "offset": 250,
+              "vertAlign": "superscript",
+              "text": "-"
+            },
+            {
+              "offset": 251,
+              "vertAlign": "superscript",
+              "text": "1"
+            }
+          ],
+          "preserved_tokens": [
+            {
+              "offset": 63,
+              "vertAlign": "subscript",
+              "view": "marked"
+            },
+            {
+              "offset": 73,
+              "vertAlign": "subscript",
+              "view": "marked"
+            },
+            {
+              "offset": 74,
+              "vertAlign": "subscript",
+              "view": "marked"
+            },
+            {
+              "offset": 103,
+              "vertAlign": "superscript",
+              "view": "marked"
+            },
+            {
+              "offset": 104,
+              "vertAlign": "superscript",
+              "view": "marked"
+            },
+            {
+              "offset": 160,
+              "vertAlign": "superscript",
+              "view": "marked"
+            },
+            {
+              "offset": 161,
+              "vertAlign": "superscript",
+              "view": "marked"
+            },
+            {
+              "offset": 250,
+              "vertAlign": "superscript",
+              "view": "marked"
+            },
+            {
+              "offset": 251,
+              "vertAlign": "superscript",
+              "view": "marked"
+            },
+            {
+              "offset": 63,
+              "vertAlign": "subscript",
+              "view": "clean"
+            },
+            {
+              "offset": 73,
+              "vertAlign": "subscript",
+              "view": "clean"
+            },
+            {
+              "offset": 74,
+              "vertAlign": "subscript",
+              "view": "clean"
+            },
+            {
+              "offset": 103,
+              "vertAlign": "superscript",
+              "view": "clean"
+            },
+            {
+              "offset": 104,
+              "vertAlign": "superscript",
+              "view": "clean"
+            },
+            {
+              "offset": 160,
+              "vertAlign": "superscript",
+              "view": "clean"
+            },
+            {
+              "offset": 161,
+              "vertAlign": "superscript",
+              "view": "clean"
+            },
+            {
+              "offset": 250,
+              "vertAlign": "superscript",
+              "view": "clean"
+            },
+            {
+              "offset": 251,
+              "vertAlign": "superscript",
+              "view": "clean"
+            }
+          ],
+          "lost_tokens": [],
+          "unexpected_script_tokens": [],
+          "failure_reason": null,
+          "expected_vertAlign": null,
+          "actual_vertAlign": null
+        },
+        "character_format_integrity": {
+          "checked": true,
+          "passed": true,
+          "status": "PASS",
+          "violations": [],
+          "unverified": []
+        }
+      }
+    },
+    "REV-MT08-A:1": {
+      "pr5": {
+        "revision_item_id": "REV-MT08-A",
+        "target_index": 1,
+        "status": "verified",
+        "reason": null,
+        "script_scope_integrity": {
+          "checked": false,
+          "passed": true,
+          "errors": []
+        },
+        "script_integrity": {
+          "checked": true,
+          "passed": true,
+          "source_script_tokens": [
+            {
+              "offset": 63,
+              "vertAlign": "subscript",
+              "text": "2"
+            },
+            {
+              "offset": 73,
+              "vertAlign": "subscript",
+              "text": "O"
+            },
+            {
+              "offset": 74,
+              "vertAlign": "subscript",
+              "text": "2"
+            },
+            {
+              "offset": 103,
+              "vertAlign": "superscript",
+              "text": "-"
+            },
+            {
+              "offset": 104,
+              "vertAlign": "superscript",
+              "text": "1"
+            },
+            {
+              "offset": 160,
+              "vertAlign": "superscript",
+              "text": "-"
+            },
+            {
+              "offset": 161,
+              "vertAlign": "superscript",
+              "text": "1"
+            },
+            {
+              "offset": 250,
+              "vertAlign": "superscript",
+              "text": "-"
+            },
+            {
+              "offset": 251,
+              "vertAlign": "superscript",
+              "text": "1"
+            }
+          ],
+          "preserved_tokens": [
+            {
+              "offset": 63,
+              "vertAlign": "subscript",
+              "view": "marked"
+            },
+            {
+              "offset": 73,
+              "vertAlign": "subscript",
+              "view": "marked"
+            },
+            {
+              "offset": 74,
+              "vertAlign": "subscript",
+              "view": "marked"
+            },
+            {
+              "offset": 103,
+              "vertAlign": "superscript",
+              "view": "marked"
+            },
+            {
+              "offset": 104,
+              "vertAlign": "superscript",
+              "view": "marked"
+            },
+            {
+              "offset": 160,
+              "vertAlign": "superscript",
+              "view": "marked"
+            },
+            {
+              "offset": 161,
+              "vertAlign": "superscript",
+              "view": "marked"
+            },
+            {
+              "offset": 250,
+              "vertAlign": "superscript",
+              "view": "marked"
+            },
+            {
+              "offset": 251,
+              "vertAlign": "superscript",
+              "view": "marked"
+            },
+            {
+              "offset": 63,
+              "vertAlign": "subscript",
+              "view": "clean"
+            },
+            {
+              "offset": 73,
+              "vertAlign": "subscript",
+              "view": "clean"
+            },
+            {
+              "offset": 74,
+              "vertAlign": "subscript",
+              "view": "clean"
+            },
+            {
+              "offset": 103,
+              "vertAlign": "superscript",
+              "view": "clean"
+            },
+            {
+              "offset": 104,
+              "vertAlign": "superscript",
+              "view": "clean"
+            },
+            {
+              "offset": 160,
+              "vertAlign": "superscript",
+              "view": "clean"
+            },
+            {
+              "offset": 161,
+              "vertAlign": "superscript",
+              "view": "clean"
+            },
+            {
+              "offset": 250,
+              "vertAlign": "superscript",
+              "view": "clean"
+            },
+            {
+              "offset": 251,
+              "vertAlign": "superscript",
+              "view": "clean"
+            }
+          ],
+          "lost_tokens": [],
+          "unexpected_script_tokens": [],
+          "failure_reason": null,
+          "expected_vertAlign": null,
+          "actual_vertAlign": null
+        },
+        "character_format_integrity": {
+          "checked": true,
+          "passed": true,
+          "status": "PASS",
+          "violations": [],
+          "unverified": []
+        }
+      }
+    },
+    "REV-MT10-B:0": {
+      "pr5": {
+        "revision_item_id": "REV-MT10-B",
+        "target_index": 0,
+        "status": "verified",
+        "reason": null,
+        "script_scope_integrity": {
+          "checked": true,
+          "passed": true,
+          "errors": []
+        },
+        "script_integrity": {
+          "checked": true,
+          "passed": true,
+          "source_script_tokens": [
+            {
+              "offset": 27,
+              "vertAlign": "subscript",
+              "text": "2"
+            },
+            {
+              "offset": 59,
+              "vertAlign": "superscript",
+              "text": "-"
+            },
+            {
+              "offset": 60,
+              "vertAlign": "superscript",
+              "text": "1"
+            },
+            {
+              "offset": 134,
+              "vertAlign": "superscript",
+              "text": "-"
+            },
+            {
+              "offset": 135,
+              "vertAlign": "superscript",
+              "text": "1"
+            }
+          ],
+          "preserved_tokens": [
+            {
+              "offset": 27,
+              "vertAlign": "subscript",
+              "view": "marked"
+            },
+            {
+              "offset": 59,
+              "vertAlign": "superscript",
+              "view": "marked"
+            },
+            {
+              "offset": 60,
+              "vertAlign": "superscript",
+              "view": "marked"
+            },
+            {
+              "offset": 134,
+              "vertAlign": "superscript",
+              "view": "marked"
+            },
+            {
+              "offset": 135,
+              "vertAlign": "superscript",
+              "view": "marked"
+            },
+            {
+              "offset": 27,
+              "vertAlign": "subscript",
+              "view": "clean"
+            },
+            {
+              "offset": 59,
+              "vertAlign": "superscript",
+              "view": "clean"
+            },
+            {
+              "offset": 60,
+              "vertAlign": "superscript",
+              "view": "clean"
+            },
+            {
+              "offset": 134,
+              "vertAlign": "superscript",
+              "view": "clean"
+            },
+            {
+              "offset": 135,
+              "vertAlign": "superscript",
+              "view": "clean"
+            }
+          ],
+          "lost_tokens": [],
+          "unexpected_script_tokens": [],
+          "failure_reason": null,
+          "expected_vertAlign": null,
+          "actual_vertAlign": null
+        },
+        "character_format_integrity": {
+          "checked": true,
+          "passed": true,
+          "status": "PASS",
+          "violations": [],
+          "unverified": []
+        }
+      }
+    },
+    "REV-MT10-B:1": {
+      "pr5": {
+        "revision_item_id": "REV-MT10-B",
+        "target_index": 1,
+        "status": "verified",
+        "reason": null,
+        "script_scope_integrity": {
+          "checked": false,
+          "passed": true,
+          "errors": []
+        },
+        "script_integrity": {
+          "checked": true,
+          "passed": true,
+          "source_script_tokens": [
+            {
+              "offset": 27,
+              "vertAlign": "subscript",
+              "text": "2"
+            },
+            {
+              "offset": 59,
+              "vertAlign": "superscript",
+              "text": "-"
+            },
+            {
+              "offset": 60,
+              "vertAlign": "superscript",
+              "text": "1"
+            },
+            {
+              "offset": 134,
+              "vertAlign": "superscript",
+              "text": "-"
+            },
+            {
+              "offset": 135,
+              "vertAlign": "superscript",
+              "text": "1"
+            }
+          ],
+          "preserved_tokens": [
+            {
+              "offset": 27,
+              "vertAlign": "subscript",
+              "view": "marked"
+            },
+            {
+              "offset": 59,
+              "vertAlign": "superscript",
+              "view": "marked"
+            },
+            {
+              "offset": 60,
+              "vertAlign": "superscript",
+              "view": "marked"
+            },
+            {
+              "offset": 134,
+              "vertAlign": "superscript",
+              "view": "marked"
+            },
+            {
+              "offset": 135,
+              "vertAlign": "superscript",
+              "view": "marked"
+            },
+            {
+              "offset": 27,
+              "vertAlign": "subscript",
+              "view": "clean"
+            },
+            {
+              "offset": 59,
+              "vertAlign": "superscript",
+              "view": "clean"
+            },
+            {
+              "offset": 60,
+              "vertAlign": "superscript",
+              "view": "clean"
+            },
+            {
+              "offset": 134,
+              "vertAlign": "superscript",
+              "view": "clean"
+            },
+            {
+              "offset": 135,
+              "vertAlign": "superscript",
+              "view": "clean"
+            }
+          ],
+          "lost_tokens": [],
+          "unexpected_script_tokens": [],
+          "failure_reason": null,
+          "expected_vertAlign": null,
+          "actual_vertAlign": null
+        },
+        "character_format_integrity": {
+          "checked": true,
+          "passed": true,
+          "status": "PASS",
+          "violations": [],
+          "unverified": []
+        }
+      }
+    },
+    "REV-MT08-A": {
+      "r13": [
+        {
+          "revision_item_id": "REV-MT08-A",
+          "target_index": null,
+          "status": "failed",
+          "reason": "Unrequested subscript formatting at inserted offset 73 ('O2) frequently exceeds 2').",
+          "script_scope_integrity": {
+            "checked": true,
+            "passed": false,
+            "errors": [
+              "Unrequested subscript formatting at inserted offset 73 ('O2) frequently exceeds 2')."
+            ]
+          },
+          "script_integrity": {
+            "checked": true,
+            "passed": false,
+            "source_script_tokens": [
+              {
+                "offset": 63,
+                "vertAlign": "subscript",
+                "text": "2"
+              },
+              {
+                "offset": 74,
+                "vertAlign": "subscript",
+                "text": "2"
+              },
+              {
+                "offset": 103,
+                "vertAlign": "superscript",
+                "text": "-"
+              },
+              {
+                "offset": 104,
+                "vertAlign": "superscript",
+                "text": "1"
+              },
+              {
+                "offset": 160,
+                "vertAlign": "superscript",
+                "text": "-"
+              },
+              {
+                "offset": 161,
+                "vertAlign": "superscript",
+                "text": "1"
+              },
+              {
+                "offset": 250,
+                "vertAlign": "superscript",
+                "text": "-"
+              },
+              {
+                "offset": 251,
+                "vertAlign": "superscript",
+                "text": "1"
+              }
+            ],
+            "preserved_tokens": [
+              {
+                "offset": 63,
+                "vertAlign": "subscript",
+                "view": "marked"
+              },
+              {
+                "offset": 74,
+                "vertAlign": "subscript",
+                "view": "marked"
+              },
+              {
+                "offset": 103,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 104,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 160,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 161,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 250,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 251,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 63,
+                "vertAlign": "subscript",
+                "view": "clean"
+              },
+              {
+                "offset": 74,
+                "vertAlign": "subscript",
+                "view": "clean"
+              },
+              {
+                "offset": 103,
+                "vertAlign": "superscript",
+                "view": "clean"
+              },
+              {
+                "offset": 104,
+                "vertAlign": "superscript",
+                "view": "clean"
+              },
+              {
+                "offset": 160,
+                "vertAlign": "superscript",
+                "view": "clean"
+              },
+              {
+                "offset": 161,
+                "vertAlign": "superscript",
+                "view": "clean"
+              },
+              {
+                "offset": 250,
+                "vertAlign": "superscript",
+                "view": "clean"
+              },
+              {
+                "offset": 251,
+                "vertAlign": "superscript",
+                "view": "clean"
+              }
+            ],
+            "lost_tokens": [],
+            "unexpected_script_tokens": [
+              {
+                "offset": 73,
+                "vertAlign": "subscript",
+                "view": "marked",
+                "text": "O"
+              },
+              {
+                "offset": 73,
+                "vertAlign": "subscript",
+                "view": "clean",
+                "text": "O"
+              }
+            ],
+            "failure_reason": "clean: unexpected subscript formatting at offset 73 ('O')",
+            "expected_vertAlign": null,
+            "actual_vertAlign": "subscript"
+          },
+          "character_format_integrity": {
+            "checked": true,
+            "passed": true,
+            "status": "PASS",
+            "violations": [],
+            "unverified": []
+          }
+        },
+        {
+          "revision_item_id": "REV-MT08-A",
+          "target_index": null,
+          "status": "failed",
+          "reason": "Character-level format integrity failed: marked: character 73 ('O') expected ['baseline'], found ['subscript']; clean: character 73 ('O') expected ['baseline'], found ['subscript']",
+          "script_scope_integrity": {
+            "checked": false,
+            "passed": true,
+            "errors": []
+          },
+          "script_integrity": {
+            "checked": true,
+            "passed": false,
+            "source_script_tokens": [
+              {
+                "offset": 63,
+                "vertAlign": "subscript",
+                "text": "2"
+              },
+              {
+                "offset": 74,
+                "vertAlign": "subscript",
+                "text": "2"
+              },
+              {
+                "offset": 103,
+                "vertAlign": "superscript",
+                "text": "-"
+              },
+              {
+                "offset": 104,
+                "vertAlign": "superscript",
+                "text": "1"
+              },
+              {
+                "offset": 160,
+                "vertAlign": "superscript",
+                "text": "-"
+              },
+              {
+                "offset": 161,
+                "vertAlign": "superscript",
+                "text": "1"
+              },
+              {
+                "offset": 250,
+                "vertAlign": "superscript",
+                "text": "-"
+              },
+              {
+                "offset": 251,
+                "vertAlign": "superscript",
+                "text": "1"
+              }
+            ],
+            "preserved_tokens": [
+              {
+                "offset": 63,
+                "vertAlign": "subscript",
+                "view": "marked"
+              },
+              {
+                "offset": 74,
+                "vertAlign": "subscript",
+                "view": "marked"
+              },
+              {
+                "offset": 103,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 104,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 160,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 161,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 250,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 251,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 63,
+                "vertAlign": "subscript",
+                "view": "clean"
+              },
+              {
+                "offset": 74,
+                "vertAlign": "subscript",
+                "view": "clean"
+              },
+              {
+                "offset": 103,
+                "vertAlign": "superscript",
+                "view": "clean"
+              },
+              {
+                "offset": 104,
+                "vertAlign": "superscript",
+                "view": "clean"
+              },
+              {
+                "offset": 160,
+                "vertAlign": "superscript",
+                "view": "clean"
+              },
+              {
+                "offset": 161,
+                "vertAlign": "superscript",
+                "view": "clean"
+              },
+              {
+                "offset": 250,
+                "vertAlign": "superscript",
+                "view": "clean"
+              },
+              {
+                "offset": 251,
+                "vertAlign": "superscript",
+                "view": "clean"
+              }
+            ],
+            "lost_tokens": [],
+            "unexpected_script_tokens": [
+              {
+                "offset": 73,
+                "vertAlign": "subscript",
+                "view": "marked",
+                "text": "O"
+              },
+              {
+                "offset": 73,
+                "vertAlign": "subscript",
+                "view": "clean",
+                "text": "O"
+              }
+            ],
+            "failure_reason": "clean: unexpected subscript formatting at offset 73 ('O')",
+            "expected_vertAlign": null,
+            "actual_vertAlign": "subscript"
+          },
+          "character_format_integrity": {
+            "checked": true,
+            "passed": false,
+            "status": "FAIL",
+            "violations": [
+              {
+                "view": "marked",
+                "document": "Manuscript",
+                "paragraph_anchor": 24,
+                "offset": 73,
+                "text": "O",
+                "expected_format": [],
+                "actual_format": [
+                  "subscript"
+                ],
+                "reason": "marked: character 73 ('O') expected ['baseline'], found ['subscript']"
+              },
+              {
+                "view": "clean",
+                "document": "Manuscript",
+                "paragraph_anchor": 24,
+                "offset": 73,
+                "text": "O",
+                "expected_format": [],
+                "actual_format": [
+                  "subscript"
+                ],
+                "reason": "clean: character 73 ('O') expected ['baseline'], found ['subscript']"
+              }
+            ],
+            "unverified": []
+          }
+        }
+      ],
+      "pr5": [
+        {
+          "revision_item_id": "REV-MT08-A",
+          "target_index": 0,
+          "status": "verified",
+          "reason": null,
+          "script_scope_integrity": {
+            "checked": true,
+            "passed": true,
+            "errors": []
+          },
+          "script_integrity": {
+            "checked": true,
+            "passed": true,
+            "source_script_tokens": [
+              {
+                "offset": 63,
+                "vertAlign": "subscript",
+                "text": "2"
+              },
+              {
+                "offset": 73,
+                "vertAlign": "subscript",
+                "text": "O"
+              },
+              {
+                "offset": 74,
+                "vertAlign": "subscript",
+                "text": "2"
+              },
+              {
+                "offset": 103,
+                "vertAlign": "superscript",
+                "text": "-"
+              },
+              {
+                "offset": 104,
+                "vertAlign": "superscript",
+                "text": "1"
+              },
+              {
+                "offset": 160,
+                "vertAlign": "superscript",
+                "text": "-"
+              },
+              {
+                "offset": 161,
+                "vertAlign": "superscript",
+                "text": "1"
+              },
+              {
+                "offset": 250,
+                "vertAlign": "superscript",
+                "text": "-"
+              },
+              {
+                "offset": 251,
+                "vertAlign": "superscript",
+                "text": "1"
+              }
+            ],
+            "preserved_tokens": [
+              {
+                "offset": 63,
+                "vertAlign": "subscript",
+                "view": "marked"
+              },
+              {
+                "offset": 73,
+                "vertAlign": "subscript",
+                "view": "marked"
+              },
+              {
+                "offset": 74,
+                "vertAlign": "subscript",
+                "view": "marked"
+              },
+              {
+                "offset": 103,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 104,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 160,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 161,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 250,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 251,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 63,
+                "vertAlign": "subscript",
+                "view": "clean"
+              },
+              {
+                "offset": 73,
+                "vertAlign": "subscript",
+                "view": "clean"
+              },
+              {
+                "offset": 74,
+                "vertAlign": "subscript",
+                "view": "clean"
+              },
+              {
+                "offset": 103,
+                "vertAlign": "superscript",
+                "view": "clean"
+              },
+              {
+                "offset": 104,
+                "vertAlign": "superscript",
+                "view": "clean"
+              },
+              {
+                "offset": 160,
+                "vertAlign": "superscript",
+                "view": "clean"
+              },
+              {
+                "offset": 161,
+                "vertAlign": "superscript",
+                "view": "clean"
+              },
+              {
+                "offset": 250,
+                "vertAlign": "superscript",
+                "view": "clean"
+              },
+              {
+                "offset": 251,
+                "vertAlign": "superscript",
+                "view": "clean"
+              }
+            ],
+            "lost_tokens": [],
+            "unexpected_script_tokens": [],
+            "failure_reason": null,
+            "expected_vertAlign": null,
+            "actual_vertAlign": null
+          },
+          "character_format_integrity": {
+            "checked": true,
+            "passed": true,
+            "status": "PASS",
+            "violations": [],
+            "unverified": []
+          }
+        },
+        {
+          "revision_item_id": "REV-MT08-A",
+          "target_index": 1,
+          "status": "verified",
+          "reason": null,
+          "script_scope_integrity": {
+            "checked": false,
+            "passed": true,
+            "errors": []
+          },
+          "script_integrity": {
+            "checked": true,
+            "passed": true,
+            "source_script_tokens": [
+              {
+                "offset": 63,
+                "vertAlign": "subscript",
+                "text": "2"
+              },
+              {
+                "offset": 73,
+                "vertAlign": "subscript",
+                "text": "O"
+              },
+              {
+                "offset": 74,
+                "vertAlign": "subscript",
+                "text": "2"
+              },
+              {
+                "offset": 103,
+                "vertAlign": "superscript",
+                "text": "-"
+              },
+              {
+                "offset": 104,
+                "vertAlign": "superscript",
+                "text": "1"
+              },
+              {
+                "offset": 160,
+                "vertAlign": "superscript",
+                "text": "-"
+              },
+              {
+                "offset": 161,
+                "vertAlign": "superscript",
+                "text": "1"
+              },
+              {
+                "offset": 250,
+                "vertAlign": "superscript",
+                "text": "-"
+              },
+              {
+                "offset": 251,
+                "vertAlign": "superscript",
+                "text": "1"
+              }
+            ],
+            "preserved_tokens": [
+              {
+                "offset": 63,
+                "vertAlign": "subscript",
+                "view": "marked"
+              },
+              {
+                "offset": 73,
+                "vertAlign": "subscript",
+                "view": "marked"
+              },
+              {
+                "offset": 74,
+                "vertAlign": "subscript",
+                "view": "marked"
+              },
+              {
+                "offset": 103,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 104,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 160,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 161,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 250,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 251,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 63,
+                "vertAlign": "subscript",
+                "view": "clean"
+              },
+              {
+                "offset": 73,
+                "vertAlign": "subscript",
+                "view": "clean"
+              },
+              {
+                "offset": 74,
+                "vertAlign": "subscript",
+                "view": "clean"
+              },
+              {
+                "offset": 103,
+                "vertAlign": "superscript",
+                "view": "clean"
+              },
+              {
+                "offset": 104,
+                "vertAlign": "superscript",
+                "view": "clean"
+              },
+              {
+                "offset": 160,
+                "vertAlign": "superscript",
+                "view": "clean"
+              },
+              {
+                "offset": 161,
+                "vertAlign": "superscript",
+                "view": "clean"
+              },
+              {
+                "offset": 250,
+                "vertAlign": "superscript",
+                "view": "clean"
+              },
+              {
+                "offset": 251,
+                "vertAlign": "superscript",
+                "view": "clean"
+              }
+            ],
+            "lost_tokens": [],
+            "unexpected_script_tokens": [],
+            "failure_reason": null,
+            "expected_vertAlign": null,
+            "actual_vertAlign": null
+          },
+          "character_format_integrity": {
+            "checked": true,
+            "passed": true,
+            "status": "PASS",
+            "violations": [],
+            "unverified": []
+          }
+        }
+      ]
+    },
+    "REV-MT10-B": {
+      "r13": [
+        {
+          "revision_item_id": "REV-MT10-B",
+          "target_index": null,
+          "status": "failed",
+          "reason": "Unrequested subscript formatting at inserted offset 27 ('2O, initially located at').",
+          "script_scope_integrity": {
+            "checked": true,
+            "passed": false,
+            "errors": [
+              "Unrequested subscript formatting at inserted offset 27 ('2O, initially located at')."
+            ]
+          },
+          "script_integrity": {
+            "checked": true,
+            "passed": true,
+            "source_script_tokens": [
+              {
+                "offset": 27,
+                "vertAlign": "subscript",
+                "text": "2"
+              },
+              {
+                "offset": 59,
+                "vertAlign": "superscript",
+                "text": "-"
+              },
+              {
+                "offset": 60,
+                "vertAlign": "superscript",
+                "text": "1"
+              },
+              {
+                "offset": 134,
+                "vertAlign": "superscript",
+                "text": "-"
+              },
+              {
+                "offset": 135,
+                "vertAlign": "superscript",
+                "text": "1"
+              }
+            ],
+            "preserved_tokens": [
+              {
+                "offset": 27,
+                "vertAlign": "subscript",
+                "view": "marked"
+              },
+              {
+                "offset": 59,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 60,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 134,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 135,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 27,
+                "vertAlign": "subscript",
+                "view": "clean"
+              },
+              {
+                "offset": 59,
+                "vertAlign": "superscript",
+                "view": "clean"
+              },
+              {
+                "offset": 60,
+                "vertAlign": "superscript",
+                "view": "clean"
+              },
+              {
+                "offset": 134,
+                "vertAlign": "superscript",
+                "view": "clean"
+              },
+              {
+                "offset": 135,
+                "vertAlign": "superscript",
+                "view": "clean"
+              }
+            ],
+            "lost_tokens": [],
+            "unexpected_script_tokens": [],
+            "failure_reason": null,
+            "expected_vertAlign": null,
+            "actual_vertAlign": null
+          },
+          "character_format_integrity": {
+            "checked": true,
+            "passed": true,
+            "status": "PASS",
+            "violations": [],
+            "unverified": []
+          }
+        },
+        {
+          "revision_item_id": "REV-MT10-B",
+          "target_index": null,
+          "status": "failed",
+          "reason": "Character-level format integrity failed: marked: character 27 ('2') expected ['baseline'], found ['subscript']; clean: character 27 ('2') expected ['baseline'], found ['subscript']",
+          "script_scope_integrity": {
+            "checked": false,
+            "passed": true,
+            "errors": []
+          },
+          "script_integrity": {
+            "checked": true,
+            "passed": false,
+            "source_script_tokens": [
+              {
+                "offset": 59,
+                "vertAlign": "superscript",
+                "text": "-"
+              },
+              {
+                "offset": 60,
+                "vertAlign": "superscript",
+                "text": "1"
+              },
+              {
+                "offset": 134,
+                "vertAlign": "superscript",
+                "text": "-"
+              },
+              {
+                "offset": 135,
+                "vertAlign": "superscript",
+                "text": "1"
+              }
+            ],
+            "preserved_tokens": [
+              {
+                "offset": 59,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 60,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 134,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 135,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 59,
+                "vertAlign": "superscript",
+                "view": "clean"
+              },
+              {
+                "offset": 60,
+                "vertAlign": "superscript",
+                "view": "clean"
+              },
+              {
+                "offset": 134,
+                "vertAlign": "superscript",
+                "view": "clean"
+              },
+              {
+                "offset": 135,
+                "vertAlign": "superscript",
+                "view": "clean"
+              }
+            ],
+            "lost_tokens": [],
+            "unexpected_script_tokens": [
+              {
+                "offset": 27,
+                "vertAlign": "subscript",
+                "view": "marked",
+                "text": "2"
+              },
+              {
+                "offset": 27,
+                "vertAlign": "subscript",
+                "view": "clean",
+                "text": "2"
+              }
+            ],
+            "failure_reason": "clean: unexpected subscript formatting at offset 27 ('2')",
+            "expected_vertAlign": null,
+            "actual_vertAlign": "subscript"
+          },
+          "character_format_integrity": {
+            "checked": true,
+            "passed": false,
+            "status": "FAIL",
+            "violations": [
+              {
+                "view": "marked",
+                "document": "Manuscript",
+                "paragraph_anchor": 28,
+                "offset": 27,
+                "text": "2",
+                "expected_format": [],
+                "actual_format": [
+                  "subscript"
+                ],
+                "reason": "marked: character 27 ('2') expected ['baseline'], found ['subscript']"
+              },
+              {
+                "view": "clean",
+                "document": "Manuscript",
+                "paragraph_anchor": 28,
+                "offset": 27,
+                "text": "2",
+                "expected_format": [],
+                "actual_format": [
+                  "subscript"
+                ],
+                "reason": "clean: character 27 ('2') expected ['baseline'], found ['subscript']"
+              }
+            ],
+            "unverified": []
+          }
+        }
+      ],
+      "pr5": [
+        {
+          "revision_item_id": "REV-MT10-B",
+          "target_index": 0,
+          "status": "verified",
+          "reason": null,
+          "script_scope_integrity": {
+            "checked": true,
+            "passed": true,
+            "errors": []
+          },
+          "script_integrity": {
+            "checked": true,
+            "passed": true,
+            "source_script_tokens": [
+              {
+                "offset": 27,
+                "vertAlign": "subscript",
+                "text": "2"
+              },
+              {
+                "offset": 59,
+                "vertAlign": "superscript",
+                "text": "-"
+              },
+              {
+                "offset": 60,
+                "vertAlign": "superscript",
+                "text": "1"
+              },
+              {
+                "offset": 134,
+                "vertAlign": "superscript",
+                "text": "-"
+              },
+              {
+                "offset": 135,
+                "vertAlign": "superscript",
+                "text": "1"
+              }
+            ],
+            "preserved_tokens": [
+              {
+                "offset": 27,
+                "vertAlign": "subscript",
+                "view": "marked"
+              },
+              {
+                "offset": 59,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 60,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 134,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 135,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 27,
+                "vertAlign": "subscript",
+                "view": "clean"
+              },
+              {
+                "offset": 59,
+                "vertAlign": "superscript",
+                "view": "clean"
+              },
+              {
+                "offset": 60,
+                "vertAlign": "superscript",
+                "view": "clean"
+              },
+              {
+                "offset": 134,
+                "vertAlign": "superscript",
+                "view": "clean"
+              },
+              {
+                "offset": 135,
+                "vertAlign": "superscript",
+                "view": "clean"
+              }
+            ],
+            "lost_tokens": [],
+            "unexpected_script_tokens": [],
+            "failure_reason": null,
+            "expected_vertAlign": null,
+            "actual_vertAlign": null
+          },
+          "character_format_integrity": {
+            "checked": true,
+            "passed": true,
+            "status": "PASS",
+            "violations": [],
+            "unverified": []
+          }
+        },
+        {
+          "revision_item_id": "REV-MT10-B",
+          "target_index": 1,
+          "status": "verified",
+          "reason": null,
+          "script_scope_integrity": {
+            "checked": false,
+            "passed": true,
+            "errors": []
+          },
+          "script_integrity": {
+            "checked": true,
+            "passed": true,
+            "source_script_tokens": [
+              {
+                "offset": 27,
+                "vertAlign": "subscript",
+                "text": "2"
+              },
+              {
+                "offset": 59,
+                "vertAlign": "superscript",
+                "text": "-"
+              },
+              {
+                "offset": 60,
+                "vertAlign": "superscript",
+                "text": "1"
+              },
+              {
+                "offset": 134,
+                "vertAlign": "superscript",
+                "text": "-"
+              },
+              {
+                "offset": 135,
+                "vertAlign": "superscript",
+                "text": "1"
+              }
+            ],
+            "preserved_tokens": [
+              {
+                "offset": 27,
+                "vertAlign": "subscript",
+                "view": "marked"
+              },
+              {
+                "offset": 59,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 60,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 134,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 135,
+                "vertAlign": "superscript",
+                "view": "marked"
+              },
+              {
+                "offset": 27,
+                "vertAlign": "subscript",
+                "view": "clean"
+              },
+              {
+                "offset": 59,
+                "vertAlign": "superscript",
+                "view": "clean"
+              },
+              {
+                "offset": 60,
+                "vertAlign": "superscript",
+                "view": "clean"
+              },
+              {
+                "offset": 134,
+                "vertAlign": "superscript",
+                "view": "clean"
+              },
+              {
+                "offset": 135,
+                "vertAlign": "superscript",
+                "view": "clean"
+              }
+            ],
+            "lost_tokens": [],
+            "unexpected_script_tokens": [],
+            "failure_reason": null,
+            "expected_vertAlign": null,
+            "actual_vertAlign": null
+          },
+          "character_format_integrity": {
+            "checked": true,
+            "passed": true,
+            "status": "PASS",
+            "violations": [],
+            "unverified": []
+          }
+        }
+      ]
+    }
+  },
+  "r13_baseline": {
+    "targets_total": 44,
+    "targets_verified": 40,
+    "targets_failed": 4,
+    "passed": false
+  }
+}

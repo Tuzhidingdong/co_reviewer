@@ -1,0 +1,47 @@
+PR #5 real-DOCX Verify-only acceptance — redacted command/environment log
+============================================================================
+
+Environment
+  OS: Microsoft Windows NT 10.0.26200.0 / Windows 11 (PowerShell 5.1 host)
+  Python: 3.13.9; lxml 6.1.1
+  Isolated clone: E:\Writting\CoReviewer_BlindTest_20261129\PR5_VERIFY\repo_pr5_pinned
+  checkout f71975814081eee101107d53a629ff8f9ced34fb (detached), worktree clean (0 changes)
+  E:\skills_maker\Co_reviewer never accessed for execution; code branch never edited/pushed
+
+Prerequisites (read-only)
+  PR #5 API: state open, draft true, merged false, head f71975814081eee101107d53a629ff8f9ced34fb
+  Task supersession comment issuecomment-7266991499 pins HEAD f719758... and CI run 46339408262
+  Actions run 46339408262: completed/success for head f719758...; 4/4 jobs success
+  precheck.py: 13 SHA rows OK; path_audit 44/44; apply_summary 44 applied/0 failed;
+    authorization verifier errors=[]; Round_01 77 changed=0; R11 25 changed=0;
+    verify_report_pr5.json absent before execution. VERDICT PASS.
+
+Single production command (Verify only)
+  python scripts/co_reviewer_cli.py verify --plan <R11>/candidate/revision_plan.authorized.json
+    --apply-report <R11>/reports/apply_report.json
+    --out <R11>/reports/verify_report_pr5.json
+    --instruction-coverage <Round_01>/instruction_coverage.json
+    --instruction-authorization <R11>/candidate/instruction_based_authorization.json
+    --instruction-analysis <Round_01>/instruction_analysis.json
+  VERIFY_EXIT=0
+  [VERIFY] 44/44 targets verified; 0 failed.
+  [UNTRACKED TEXT AUDIT] 3 document(s) checked; 0 untracked-text violation(s).
+  [OK] report written. Only non-fatal FutureWarning from bool(run) emitted.
+
+Post-check (read-only)
+  analyze.py: passed true, 44/44, failed 0, untracked 3/0; 44 verified results
+  MT08-A target0/target1 and MT10-B target0/target1: all verified, all three checks passed
+  before_after_sha_table.json: all 13 immutable SHA rows unchanged; baselines 77/25 changed=0
+
+Not executed
+  Apply, Clean generation, verify-final-round, confirm-verified, Final Gate, semantic approval
+  No source code, test, Skill, config, Plan, receipt, Coverage, analysis, DOCX or prior report modified
+  No PR metadata change; PR #5 remains Open/Draft/Unmerged; PR #3 and main untouched
+
+Published (redacted diagnostics only)
+  PR5_REAL_DOCX_VERIFY_ACCEPTANCE_REPORT.md
+  verify_report_pr5.json (complete CLI output), verify_summary_pr5.json
+  verify_stdout_stderr.log, precheck_manifest.json
+  target_diagnostics_pr5.json (offsets/format state only, no full text)
+  before_after_sha_table.json
+  redacted_commands.log
