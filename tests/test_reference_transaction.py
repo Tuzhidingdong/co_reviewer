@@ -1874,12 +1874,15 @@ class ReferenceTransactionTests(unittest.TestCase):
         find = find or "The old claim [35] needs review."
         replace = replace or "The new claim [37] takes review."
         format_map = format_map if format_map is not None else [
-            # The citation number (replacement offsets 15–17) is owned solely
-            # by the Reference Transaction. Map the citation-free fragments
-            # onto their matching source Runs: plain, italic "takes", plain.
-            {"replacement_start": 0, "replacement_end": 14, "source_offset": 0},
-            {"replacement_start": 18, "replacement_end": 23, "source_offset": 19},
-            {"replacement_start": 23, "replacement_end": len(replace), "source_offset": 24},
+            # This map must cover the complete replacement text for validation.
+            # Its boundaries follow the source paragraph's actual Runs:
+            # [0,19) plain (including the citation surface), [19,24) italic
+            # "takes", and [24,end) plain. The Reference Transaction remains
+            # the sole physical writer of the citation token; composite
+            # projection removes that token from the prose patch segments.
+            {"replacement_start": 0, "replacement_end": 19, "source_offset": 0},
+            {"replacement_start": 19, "replacement_end": 24, "source_offset": 19},
+            {"replacement_start": 24, "replacement_end": len(replace), "source_offset": 24},
         ]
         transaction_plan = compile_reference_transaction(case["spec"], case["graph"])
         ordinary = compile_revision_plan({
