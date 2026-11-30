@@ -75,6 +75,11 @@ class TwoPassOverlapTests(unittest.TestCase):
                         "p_idx": 0,
                         "find": "parameter x1",
                         "replace": "parameter x2",
+                        "replacement_format_map": [{
+                            "replacement_start": 0,
+                            "replacement_end": len("parameter x2"),
+                            "source_offset": 0,
+                        }],
                         "authorized_change": {"intent": "Update variable name"},
                     },
                     {
@@ -84,11 +89,20 @@ class TwoPassOverlapTests(unittest.TestCase):
                         "p_idx": 0,
                         "find": "parameter x2",
                         "replace": "parameter x2",
+                        "applies_to_target_index": 0,
                         "authorized_change": {"intent": "Format subscript 2 and italic x"},
                         "format_authorization": {"intent": "Format subscript 2 and italic x"},
                         "format_operations": [
-                            {"find": "x", "properties": {"i": True}},
-                            {"find": "2", "properties": {"vertAlign": "subscript"}},
+                            {
+                                "find": "x", "scope_find": "parameter x2",
+                                "scope_offset": "parameter x2".index("x"),
+                                "properties": {"i": True},
+                            },
+                            {
+                                "find": "2", "scope_find": "parameter x2",
+                                "scope_offset": "parameter x2".index("2"),
+                                "properties": {"vertAlign": "subscript"},
+                            },
                         ],
                     },
                 ],

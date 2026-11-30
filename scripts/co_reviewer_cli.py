@@ -1507,6 +1507,7 @@ def validate_plan(plan: Any, require_approval: bool = True, check_approval_integ
                 if recorded_paths != expected_paths:
                     errors.append(f"{at}.verified_output_hashes must cover exactly the linked DOCX outputs.")
     errors.extend(_validate_reference_citation_transaction_coverage(plan))
+    errors.extend(_validate_reference_citation_composites(plan))
     return errors
 
 
@@ -1619,6 +1620,57 @@ def _normalize_prose_targets_around_reference_citations(plan: dict[str, Any]) ->
             )
         find_start = source_paragraph_text.find(old_find)
         return source_paragraph_text, find_start, find_start + len(old_find)
+
+    def project_citation_format_map(
+        source_map: Any,
+        replacement_start: int,
+        replacement_end: int,
+        source_start: int,
+        source_end: int,
+    ) -> list[dict[str, int]]:
+        """Project an exact format map onto one citation-free prose segment."""
+        if source_map is None:
+            return []
+        if not isinstance(source_map, list):
+            raise ValueError("REFERENCE_CITATION_COMPOSITE_FORMAT_MAP_INVALID: format map must be an array.")
+        projected: list[dict[str, int]] = []
+        cursor = 0
+        for segment in source_map:
+            if not isinstance(segment, Mapping):
+                raise ValueError("REFERENCE_CITATION_COMPOSITE_FORMAT_MAP_INVALID: segment must be an object.")
+            start, end, source_offset = (
+                segment.get("replacement_start"), segment.get("replacement_end"),
+                segment.get("source_offset"),
+            )
+            if any(not isinstance(value, int) or isinstance(value, bool)
+                   for value in (start, end, source_offset)):
+                raise ValueError("REFERENCE_CITATION_COMPOSITE_FORMAT_MAP_INVALID: offsets must be integers.")
+            if start < replacement_start or end > replacement_end:
+                # A segment crossing the citation boundary cannot belong to this
+                # prose fragment; contiguity below proves the projection is exact.
+                continue
+            if not source_start <= source_offset < source_end:
+                raise ValueError(
+                    "REFERENCE_CITATION_COMPOSITE_FORMAT_MAP_INVALID: source offset is outside this prose segment."
+                )
+            projected.append({
+                "replacement_start": start - replacement_start,
+                "replacement_end": end - replacement_start,
+                "source_offset": source_offset - source_start,
+            })
+        expected_end = replacement_end - replacement_start
+        position = 0
+        for row in projected:
+            if row["replacement_start"] != position or row["replacement_end"] <= row["replacement_start"]:
+                raise ValueError(
+                    "REFERENCE_CITATION_COMPOSITE_FORMAT_MAP_UNPROJECTABLE: the citation boundary splits a mapped segment."
+                )
+            position = row["replacement_end"]
+        if position != expected_end:
+            raise ValueError(
+                "REFERENCE_CITATION_COMPOSITE_FORMAT_MAP_UNPROJECTABLE: projected map does not cover the prose segment."
+            )
+        return projected
 
     def exact_source_paragraph(
         target: Mapping[str, Any],
@@ -1823,6 +1875,92 @@ def _normalize_prose_targets_around_reference_citations(plan: dict[str, Any]) ->
                             find_start=find_start,
                             find_end=find_end,
                         ):
+                            # Preserve the local source's two-segment composite path
+                            # as a narrow alternative when one replacement map can
+                            # be projected exactly before and after the citation.
+                            # A composite is permitted only for a map-only target;
+                            # explicit FormatChanges / two-pass scopes are not
+                            # projected and remain fail-closed.
+                            if (
+                                isinstance(target.get("replacement_format_map"), list)
+                                and bool(target.get("replacement_format_map"))
+                                and not target.get("format_operations")
+                                and not target.get("two_pass")
+                                and not target.get("allow_two_pass_overlap")
+                                and len(old_positions) == 1
+                                and len(new_positions) == 1
+                                and unchanged_count == 0
+                            ):
+                                old_at, new_at = old_token_at, new_token_at
+                                before_find, before_replace = old_find[:old_at], old_replace[:new_at]
+                                after_find = old_find[old_at + len(token):]
+                                after_replace = old_replace[new_at + len(token_new):]
+                                if not before_find or not after_find or not before_replace or not after_replace:
+                                    raise ValueError(
+                                        "REFERENCE_CITATION_COMPOSITE_SEGMENT_MISSING: mixed-format prose target "
+                                        f"{item.get('id')} must have real text on both sides of the citation."
+                                    )
+                                old_map = target.get("replacement_format_map")
+                                try:
+                                    before_map = project_citation_format_map(
+                                        old_map, 0, new_at, 0, old_at,
+                                    )
+                                    after_map = project_citation_format_map(
+                                        old_map, new_at + len(token_new), len(old_replace),
+                                        old_at + len(token), len(old_find),
+                                    )
+                                except ValueError as projection_error:
+                                    # Projection failure remains fail-closed and retains
+                                    # the established citation-scope refusal category.
+                                    # Include the precise composite reason for diagnosis.
+                                    raise ValueError(
+                                        "REFERENCE_CITATION_DELEGATION_FORMAT_SCOPE_BLOCKED: "
+                                        "REFERENCE_CITATION_COMPOSITE_FORMAT_MAP_UNPROJECTABLE: "
+                                        + str(projection_error)
+                                    ) from projection_error
+                                composite = {
+                                    "citation_operation_id": str(expectation.get("operation_id", "")),
+                                    "prose_revision_item_id": str(item.get("id", "")),
+                                    "prose_target_index": target_index,
+                                    "document": role,
+                                    "part": target.get("part", "word/document.xml"),
+                                    "source_p_idx": p_index(target),
+                                    "source_offset": prose_offset,
+                                    "source_docx_sha256": document.get("source_sha256"),
+                                    "exact_source_find": old_find,
+                                    "exact_source_replace": old_replace,
+                                    "citation_find": token,
+                                    "citation_replace": token_new,
+                                    "citation_relative_offset": old_at,
+                                    "segments": [
+                                        {
+                                            "role": "before_citation",
+                                            "find": before_find,
+                                            "replace": before_replace,
+                                            "source_offset_start": 0,
+                                            "replacement_format_map": before_map,
+                                        },
+                                        {
+                                            "role": "after_citation",
+                                            "find": after_find,
+                                            "replace": after_replace,
+                                            "source_offset_start": old_at + len(token),
+                                            "replacement_format_map": after_map,
+                                        },
+                                    ],
+                                }
+                                target["reference_citation_composite"] = composite
+                                records.append({
+                                    "revision_item_id": item.get("id"),
+                                    "target_index": target_index,
+                                    "document": role,
+                                    "part": target.get("part", "word/document.xml"),
+                                    "p_idx": p_index(target),
+                                    "mode": "composite_citation_segments",
+                                    **copy.deepcopy(composite),
+                                    "reused": False,
+                                })
+                                continue
                             raise ValueError(
                                 "REFERENCE_CITATION_DELEGATION_FORMAT_SCOPE_BLOCKED: mixed-format/two-pass prose target "
                                 f"{item.get('id')} cannot own a reference citation update without an exact "
@@ -2306,8 +2444,8 @@ def _validate_reference_citation_transaction_coverage(plan: Mapping[str, Any]) -
         if not isinstance(document, Mapping):
             errors.append("%s has no source document record." % label)
             continue
-        source_path = Path(target.get("input_file", "")).expanduser()
         try:
+            source_path = Path(target.get("input_file", "")).expanduser()
             actual_sha = sha256_file(source_path)
         except (OSError, TypeError, ValueError):
             actual_sha = None
@@ -2348,6 +2486,247 @@ def _validate_reference_citation_transaction_coverage(plan: Mapping[str, Any]) -
         expected_replace = find[:rel] + row["exact_replacement_citation"] + find[rel + len(token):]
         if expected_replace != row["exact_prose_source_replace"]:
             errors.append("%s prose replace is not the exact graph citation substitution." % label)
+    return errors
+
+
+_REFERENCE_CITATION_COMPOSITE_FIELDS = (
+    "citation_operation_id", "prose_revision_item_id", "prose_target_index",
+    "document", "part", "source_p_idx", "source_offset", "source_docx_sha256",
+    "exact_source_find", "exact_source_replace", "citation_find", "citation_replace",
+    "citation_relative_offset", "segments",
+)
+
+
+def _reference_citation_composites(plan: Mapping[str, Any]) -> dict[tuple[Any, int], dict[str, Any]]:
+    """Index composite prose targets split around a transaction-owned citation."""
+    result: dict[tuple[Any, int], dict[str, Any]] = {}
+    for item in plan.get("revision_items", []):
+        if not isinstance(item, Mapping):
+            continue
+        for target_index, target in enumerate(item.get("targets", [])):
+            if not isinstance(target, Mapping):
+                continue
+            row = target.get("reference_citation_composite")
+            if isinstance(row, Mapping):
+                result[(item.get("id"), target_index)] = {
+                    **copy.deepcopy(dict(row)),
+                    "prose_revision_item_id": item.get("id"),
+                    "prose_target_index": target_index,
+                }
+    return result
+
+
+def _composite_segment_operation_id(composite: Mapping[str, Any], segment_index: int) -> str:
+    return "%s:%s:composite:%d" % (
+        composite.get("prose_revision_item_id"), composite.get("prose_target_index"), segment_index
+    )
+
+
+def _physical_target_views(target: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """Expand one logical target into its citation-free physical PatchOperations."""
+    composite = target.get("reference_citation_composite")
+    if not isinstance(composite, Mapping):
+        return [target]
+    result = []
+    for segment_index, segment in enumerate(composite.get("segments", [])):
+        if not isinstance(segment, Mapping):
+            continue
+        view = dict(target)
+        view["find"] = segment["find"]
+        view["replace"] = segment["replace"]
+        view["operation_id"] = _composite_segment_operation_id(composite, segment_index)
+        view["target_identity_mode"] = "legacy_p_idx_explicit"
+        if "replacement_format_map" in target or "replacement_format_map" in segment:
+            view["replacement_format_map"] = copy.deepcopy(segment.get("replacement_format_map", []))
+        view["composite_segment_role"] = segment.get("role")
+        view["location_phrase"] = segment.get("location_phrase")
+        # Runtime-only back-reference; not serialized into the Plan or Apply report.
+        # It lets Preflight persist each segment's unique final-text locator.
+        view["_composite_segment_ref"] = segment
+        result.append(view)
+    return result
+
+
+def _validate_reference_citation_composites(plan: Mapping[str, Any]) -> list[str]:
+    """Fail closed unless every composite is an exact, hash-bound decomposition."""
+    from co_reviewer.identity import sha256_file
+
+    errors: list[str] = []
+    composites = _reference_citation_composites(plan)
+    if not composites:
+        return errors
+    transaction = plan.get("reference_transaction")
+    if not isinstance(transaction, Mapping):
+        return ["A prose target declares reference_citation_composite but the plan has no reference_transaction metadata."]
+    expectations = {
+        row.get("operation_id"): row
+        for row in transaction.get("updated_mention_expectations", [])
+        if isinstance(row, Mapping)
+    }
+    documents = transaction.get("documents", {})
+    seen_operations: dict[Any, tuple[Any, int]] = {}
+    for key, row in composites.items():
+        label = "composite[%s]" % (key,)
+        missing = [name for name in _REFERENCE_CITATION_COMPOSITE_FIELDS if name not in row]
+        if missing:
+            errors.append("%s is missing fields: %s" % (label, ", ".join(missing)))
+            continue
+        item, target_index = key
+        target = None
+        for candidate in plan.get("revision_items", []):
+            if isinstance(candidate, Mapping) and candidate.get("id") == item:
+                targets = candidate.get("targets", [])
+                if isinstance(targets, list) and 0 <= target_index < len(targets):
+                    target = targets[target_index]
+                break
+        if not isinstance(target, Mapping):
+            errors.append("%s points to a missing revision target." % label)
+            continue
+        if (
+            target.get("reference_citation_delegations")
+            or target.get("reference_citation_transaction_coverage")
+            or target.get("reference_citation_normalization") is not None
+        ):
+            errors.append("%s cannot be combined with delegation, coverage or legacy normalization on one prose target." % label)
+        operation_id = row["citation_operation_id"]
+        string_fields = (
+            "citation_operation_id", "document", "part", "citation_find",
+            "citation_replace", "source_docx_sha256", "exact_source_find",
+            "exact_source_replace", "prose_revision_item_id",
+        )
+        if any(not isinstance(row.get(field), str) or not row.get(field).strip()
+               for field in string_fields):
+            errors.append("%s contains an empty or non-string required text field." % label)
+            continue
+        delegated_ids = set(_reference_citation_delegations(plan))
+        covered_ids = {
+            coverage.get("citation_operation_id")
+            for coverage in _reference_citation_transaction_coverage(plan).values()
+            if isinstance(coverage, Mapping)
+        }
+        if operation_id in delegated_ids or operation_id in covered_ids:
+            errors.append("%s reuses citation operation %r already owned by delegation/coverage." % (label, operation_id))
+        expectation = expectations.get(operation_id)
+        if not isinstance(expectation, Mapping):
+            errors.append("%s cites operation %r which is not in the transaction expectations." % (label, operation_id))
+            continue
+        if operation_id in seen_operations:
+            errors.append("%s reuses citation operation %r already owned by %s." % (
+                label, operation_id, seen_operations[operation_id]))
+        else:
+            seen_operations[operation_id] = key
+        for field, expectation_field in (
+            ("document", "document"), ("part", "part"),
+            ("source_p_idx", "source_p_idx"), ("source_offset", "source_offset"),
+            ("citation_find", "find_text"), ("citation_replace", "replace_text"),
+        ):
+            if row[field] != expectation.get(expectation_field):
+                errors.append("%s.%s does not match the graph-bound transaction expectation." % (label, field))
+        if row["prose_revision_item_id"] != item or row["prose_target_index"] != target_index:
+            errors.append("%s prose coordinates do not match its owning target." % label)
+        if (row["exact_source_find"] != target.get("find")
+                or row["exact_source_replace"] != target.get("replace")):
+            errors.append("%s does not bind the exact logical prose find/replace." % label)
+        document = documents.get(row["document"]) if isinstance(documents, Mapping) else None
+        if not isinstance(document, Mapping):
+            errors.append("%s has no source document record." % label)
+            continue
+        source_path = Path(target.get("input_file", "")).expanduser()
+        try:
+            actual_sha = sha256_file(source_path)
+        except (OSError, TypeError, ValueError):
+            actual_sha = None
+        if (row["source_docx_sha256"] != document.get("source_sha256")
+                or actual_sha != document.get("source_sha256")):
+            errors.append("%s source DOCX SHA-256 is stale or does not match the transaction record." % label)
+            continue
+        find, replace = row["exact_source_find"], row["exact_source_replace"]
+        token, token_new = row["citation_find"], row["citation_replace"]
+        relative = row["citation_relative_offset"]
+        if not all(isinstance(value, str) and value for value in (find, replace, token, token_new)):
+            errors.append("%s exact find/replace and citation token values must be non-empty strings." % label)
+            continue
+        integer_fields = ("prose_target_index", "source_p_idx", "source_offset", "citation_relative_offset")
+        if any(
+            not isinstance(row.get(field), int) or isinstance(row.get(field), bool)
+            for field in integer_fields
+        ):
+            errors.append("%s contains non-integer citation coordinates." % label)
+        if (not isinstance(relative, int) or isinstance(relative, bool) or relative < 0
+                or relative + len(token) > len(find)
+                or find[relative:relative + len(token)] != token):
+            errors.append("%s citation relative offset is not an exact source slice." % label)
+        if (
+            row.get("document") != target.get("document")
+            or row.get("part") != target.get("part", "word/document.xml")
+            or row.get("source_p_idx") != target.get("p_idx")
+        ):
+            errors.append("%s document/paragraph coordinates differ from the owning prose target." % label)
+        segments = row["segments"]
+        if not isinstance(segments, list) or len(segments) != 2:
+            errors.append("%s must declare exactly two citation-free prose segments." % label)
+            continue
+        before, after = segments
+        if not isinstance(before, Mapping) or not isinstance(after, Mapping):
+            errors.append("%s has a malformed segment." % label)
+            continue
+        if not all(
+            isinstance(segment.get(field), str) and segment.get(field)
+            for segment in (before, after) for field in ("find", "replace")
+        ):
+            errors.append("%s segments must have non-empty string find/replace values." % label)
+            continue
+        if (before.get("role") != "before_citation" or after.get("role") != "after_citation"):
+            errors.append("%s segment roles are invalid." % label)
+        if (before.get("find", "") + token + after.get("find", "") != find
+                or before.get("replace", "") + token_new + after.get("replace", "") != replace):
+            errors.append("%s segments do not reconstruct the exact logical prose find/replace." % label)
+            continue
+        if not all(isinstance(segment.get("find"), str) and segment["find"]
+                   and isinstance(segment.get("replace"), str) and segment["replace"]
+                   for segment in (before, after)):
+            errors.append("%s has an empty prose segment." % label)
+            continue
+        new_relative = replace.find(token_new)
+        if new_relative < 0 or replace.count(token_new) != 1 or replace.count(token) != 0:
+            errors.append("%s replacement citation is not unique." % label)
+        for segment, absolute_source_start in (
+            (before, 0), (after, relative + len(token))
+        ):
+            seg_label = "%s[%s]" % (label, segment.get("role"))
+            segment_start = segment.get("source_offset_start")
+            if (
+                not isinstance(segment_start, int) or isinstance(segment_start, bool)
+                or segment_start != absolute_source_start
+            ):
+                errors.append("%s source_offset_start is inconsistent." % seg_label)
+            source_slice = find[absolute_source_start:absolute_source_start + len(segment["find"])]
+            if source_slice != segment["find"]:
+                errors.append("%s find is not an exact source slice." % seg_label)
+            mapped = segment.get("replacement_format_map", [])
+            if not isinstance(mapped, list):
+                errors.append("%s format map must be an array." % seg_label)
+                continue
+            position = 0
+            for mapped_row in mapped:
+                if not isinstance(mapped_row, Mapping):
+                    errors.append("%s has a malformed format-map row." % seg_label)
+                    continue
+                start, end, source_offset = (
+                    mapped_row.get("replacement_start"), mapped_row.get("replacement_end"),
+                    mapped_row.get("source_offset"),
+                )
+                if any(not isinstance(value, int) or isinstance(value, bool)
+                       for value in (start, end, source_offset)):
+                    errors.append("%s has non-integer format-map offsets." % seg_label)
+                    continue
+                if (start != position or end <= start or end > len(segment["replace"])
+                        or not 0 <= source_offset < len(segment["find"])):
+                    errors.append("%s format map is not contiguous and citation-free." % seg_label)
+                    break
+                position = end
+            if position != len(segment["replace"]):
+                errors.append("%s format map does not cover the whole segment." % seg_label)
     return errors
 
 
@@ -2470,7 +2849,8 @@ def _schedule_plan_item_dependencies(
             for target_index, target in enumerate(item.get("targets", []))
             if isinstance(target, Mapping)
             and (item.get("id"), target_index) not in covered
-            for resolved in [source_target(target)]
+            for physical in _physical_target_views(target)
+            for resolved in [source_target(physical)]
             if resolved is not None
         ])
 
@@ -2590,6 +2970,8 @@ def preflight_plan(plan: dict[str, Any], author: str = "Co_Reviewer Preflight") 
     grouped = defaultdict(list)
     target_refs = []
     delegated_targets = []
+    composite_targets = []
+    composite_extra = 0
     source_hash_cache: dict[str, str] = {}
     for item in eligible_items:
         for target_index, target in enumerate(item["targets"]):
@@ -2620,55 +3002,65 @@ def preflight_plan(plan: dict[str, Any], author: str = "Co_Reviewer Preflight") 
                     "p_idx": target.get("p_idx"),
                 })
                 continue
-            edit = {
-                "find": target["find"], "replace": target["replace"],
-                "action": target.get("action", "replace"),
-                "anchor_text": target.get("anchor_text"),
-                "position": target.get("position"),
-                "inserted_text": target.get("inserted_text"),
-                "inserted_format_map": copy.deepcopy(target.get("inserted_format_map")),
-                "part": target.get("part", "word/document.xml"),
-                "revision_item_id": item["id"], "reviewer": item["reviewer"],
-                "target_id": target.get("target_id", f"{item['id']}:{target_index}"),
-                "supersedes_target_ids": list(target.get("supersedes_target_ids", [])),
-                "repair_class": target.get("repair_class"),
-                "document": target["document"], "location": target.get("location", ""),
-                "operation_id": target.get("operation_id"),
-                "source_comment_ids": list(target.get("source_comment_ids", [])),
-                "instruction_requirement_ids": list(target.get("instruction_requirement_ids", [])),
-                "author_decision_ref": target.get("author_decision_ref"),
-                "authorized_change": target.get("authorized_change"),
-                "protected_spans": list(target.get("protected_spans", [])),
-                "replacement_format_map": list(target.get("replacement_format_map", []))
-                    if target.get("replacement_format_map") is not None else None,
-                "allow_format_flatten": bool(target.get("allow_format_flatten", False)),
-                "auto_inherit_format_map": bool(target.get("auto_inherit_format_map", False)),
-                "two_pass": bool(target.get("two_pass", False)),
-                "allow_two_pass_overlap": bool(target.get("allow_two_pass_overlap", False)),
-                "revision_scoped_format_change": bool(target.get("revision_scoped_format_change", False)),
-                "format_authorization": target.get("format_authorization"),
-                "format_operations": list(target.get("format_operations", [])),
-                "target_ref": target.get("target_ref"),
-                "target_identity_mode": target.get("target_identity_mode"),
-                "source_sha256": target.get("source_sha256") or _cached_sha256(target["input_file"], source_hash_cache),
-            }
-            scoped_ops = _scoped_format_operations(plan, item["id"], target_index, target)
-            if scoped_ops:
-                edit["verification_format_operations"] = scoped_ops
-            # Explicit authorizations on linked format targets must reach the
-            # text target that consumes replacement_format_map. Compute them
-            # from the immutable Plan at runtime; never mutate the Plan.
-            edit["authorized_ranges"] = authorized_ranges_from_format_operations(
-                scoped_ops, str(target.get("replace", ""))
-            )
-            scoped_alignments = _scoped_script_alignments(
-                scoped_ops, replacement=str(target.get("replace", ""))
-            )
-            if scoped_alignments:
-                edit["script_alignments"] = scoped_alignments
-            if "p_idx" in target:
-                edit["p_idx"] = target["p_idx"]
-            grouped[(target["input_file"], target["output_file"])].append(edit)
+            physical_views = _physical_target_views(target)
+            if len(physical_views) > 1:
+                composite = target["reference_citation_composite"]
+                composite_targets.append({
+                    "revision_item_id": item["id"], "target_index": target_index,
+                    "status": "composite_segments",
+                    "citation_operation_id": composite["citation_operation_id"],
+                    "physical_operation_ids": [
+                        physical.get("operation_id") for physical in physical_views
+                    ],
+                })
+                composite_extra += len(physical_views) - 1
+            for physical in physical_views:
+                edit = {
+                    "find": physical["find"], "replace": physical["replace"],
+                    "action": physical.get("action", "replace"),
+                    "anchor_text": physical.get("anchor_text"),
+                    "position": physical.get("position"),
+                    "inserted_text": physical.get("inserted_text"),
+                    "inserted_format_map": copy.deepcopy(physical.get("inserted_format_map")),
+                    "part": physical.get("part", "word/document.xml"),
+                    "revision_item_id": item["id"], "reviewer": item["reviewer"],
+                    "target_id": physical.get("target_id", f"{item['id']}:{target_index}"),
+                    "supersedes_target_ids": list(physical.get("supersedes_target_ids", [])),
+                    "repair_class": physical.get("repair_class"),
+                    "document": physical["document"], "location": physical.get("location", ""),
+                    "operation_id": physical.get("operation_id"),
+                    "source_comment_ids": list(physical.get("source_comment_ids", [])),
+                    "instruction_requirement_ids": list(physical.get("instruction_requirement_ids", [])),
+                    "author_decision_ref": physical.get("author_decision_ref"),
+                    "authorized_change": physical.get("authorized_change"),
+                    "protected_spans": list(physical.get("protected_spans", [])),
+                    "replacement_format_map": list(physical.get("replacement_format_map", []))
+                        if physical.get("replacement_format_map") is not None else None,
+                    "allow_format_flatten": bool(physical.get("allow_format_flatten", False)),
+                    "auto_inherit_format_map": bool(physical.get("auto_inherit_format_map", False)),
+                    "two_pass": bool(physical.get("two_pass", False)),
+                    "allow_two_pass_overlap": bool(physical.get("allow_two_pass_overlap", False)),
+                    "revision_scoped_format_change": bool(physical.get("revision_scoped_format_change", False)),
+                    "format_authorization": physical.get("format_authorization"),
+                    "format_operations": list(physical.get("format_operations", [])),
+                    "target_ref": physical.get("target_ref"),
+                    "target_identity_mode": physical.get("target_identity_mode"),
+                    "source_sha256": physical.get("source_sha256") or _cached_sha256(physical["input_file"], source_hash_cache),
+                }
+                scoped_ops = _scoped_format_operations(plan, item["id"], target_index, physical)
+                if scoped_ops:
+                    edit["verification_format_operations"] = scoped_ops
+                edit["authorized_ranges"] = authorized_ranges_from_format_operations(
+                    scoped_ops, str(physical.get("replace", ""))
+                )
+                scoped_alignments = _scoped_script_alignments(
+                    scoped_ops, replacement=str(physical.get("replace", ""))
+                )
+                if scoped_alignments:
+                    edit["script_alignments"] = scoped_alignments
+                if "p_idx" in physical:
+                    edit["p_idx"] = physical["p_idx"]
+                grouped[(physical["input_file"], physical["output_file"])].append(edit)
 
     outputs = [_canonical_artifact_path(out) for _, out in grouped]
     inputs = [_canonical_artifact_path(inp) for inp, _ in grouped]
@@ -2726,15 +3118,16 @@ def preflight_plan(plan: dict[str, Any], author: str = "Co_Reviewer Preflight") 
     targets_by_operation: dict[str, dict[str, Any]] = {}
     for item in eligible_items:
         for target in item["targets"]:
-            operation_id = target.get("operation_id")
-            # P0 legacy plans predate typed PatchOperation IDs. Keep their
-            # native DOCX preflight/apply path operational; only a typed
-            # RevisionLedger (checked before this function) requires exact IDs.
-            if not isinstance(operation_id, str) or not operation_id.strip():
-                continue
-            if operation_id in targets_by_operation:
-                raise ValueError(f"Duplicate operation_id in revision plan: {operation_id}.")
-            targets_by_operation[operation_id] = target
+            for physical in _physical_target_views(target):
+                operation_id = physical.get("operation_id")
+                # P0 legacy plans predate typed PatchOperation IDs. Keep their
+                # native DOCX preflight/apply path operational; only a typed
+                # RevisionLedger (checked before this function) requires exact IDs.
+                if not isinstance(operation_id, str) or not operation_id.strip():
+                    continue
+                if operation_id in targets_by_operation:
+                    raise ValueError(f"Duplicate operation_id in revision plan: {operation_id}.")
+                targets_by_operation[operation_id] = physical
 
     for ((inp, _out), edits), prepared_entry in zip(grouped.items(), prepared):
         source_bytes = accepted_view_docx_bytes(Path(inp).expanduser().read_bytes())
@@ -2817,6 +3210,10 @@ def preflight_plan(plan: dict[str, Any], author: str = "Co_Reviewer Preflight") 
             target = targets_by_operation[operation_id]
             target["p_idx"] = paragraph_index
             target["location_phrase"] = phrase
+            segment_ref = target.get("_composite_segment_ref")
+            if isinstance(segment_ref, dict):
+                segment_ref["p_idx"] = paragraph_index
+                segment_ref["location_phrase"] = phrase
 
     source_hashes_after = {
         key: sha256_file(path) for key, path in source_paths.items()
@@ -2865,8 +3262,10 @@ def preflight_plan(plan: dict[str, Any], author: str = "Co_Reviewer Preflight") 
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "passed": True,
         "targets_total": len(target_refs),
-        "targets_preflighted": len(results) + len(delegated_targets),
+        "targets_preflighted": len(results) + len(delegated_targets) - composite_extra,
         "targets_executed_preflight": len(results),
+        "physical_patch_count": len(results),
+        "composite_targets": composite_targets,
         "targets_delegated": len(delegated_targets),
         "delegated_targets": delegated_targets,
         "targets_covered_by_transaction": len(covered_prose_targets),
@@ -2975,6 +3374,7 @@ def _validate_author_approval_record(plan: Mapping[str, Any]) -> list[str]:
         if item.get("status") in {"approved", "applied", "verified"}
     }
     covered: set[str] = set()
+    latest_fingerprints: dict[str, Any] = {}
     for index, event in enumerate(approval.get("approval_events", [])):
         if not isinstance(event, Mapping):
             errors.append(f"author_approval.approval_events[{index}] is malformed.")
@@ -3000,9 +3400,14 @@ def _validate_author_approval_record(plan: Mapping[str, Any]) -> list[str]:
             if item_id not in by_id:
                 errors.append(f"author_approval refers to missing item {item_id}.")
                 continue
-            if fingerprints.get(item_id) != by_id[item_id].get("approval_fingerprint"):
-                errors.append(f"author_approval scope changed for {item_id}.")
+            # Approval events are append-only. A later, explicit re-approval
+            # supersedes the earlier fingerprint for that item without
+            # rewriting or invalidating the historical event.
+            latest_fingerprints[item_id] = fingerprints.get(item_id)
             covered.add(item_id)
+    for item_id in approved_ids:
+        if latest_fingerprints.get(item_id) != by_id[item_id].get("approval_fingerprint"):
+            errors.append(f"author_approval scope changed for {item_id}.")
     if covered != approved_ids:
         errors.append("author_approval events do not cover exactly the currently approved plan items.")
     scope = {
@@ -3067,46 +3472,47 @@ def apply_plan(
                 continue
             if target.get("operation_id") in delegated_operation_ids:
                 continue
-            edit = {
-                "find": target["find"], "replace": target["replace"],
-                "action": target.get("action", "replace"),
-                "anchor_text": target.get("anchor_text"),
-                "position": target.get("position"),
-                "inserted_text": target.get("inserted_text"),
-                "inserted_format_map": copy.deepcopy(target.get("inserted_format_map")),
-                "part": target.get("part", "word/document.xml"),
-                "revision_item_id": item["id"], "reviewer": item["reviewer"],
-                "target_id": target.get("target_id", f"{item['id']}:{target_index}"),
-                "supersedes_target_ids": list(target.get("supersedes_target_ids", [])),
-                "repair_class": target.get("repair_class"),
-                "document": target["document"], "location": target.get("location", ""),
-                "operation_id": target.get("operation_id"),
-                "source_comment_ids": list(target.get("source_comment_ids", [])),
-                "instruction_requirement_ids": list(target.get("instruction_requirement_ids", [])),
-                "author_decision_ref": target.get("author_decision_ref"),
-                "location_phrase": target.get("location_phrase"),
-                "target_index": target_index,
-                "authorized_change": target.get("authorized_change"),
-                "protected_spans": list(target.get("protected_spans", [])),
-                "replacement_format_map": list(target.get("replacement_format_map", []))
-                    if target.get("replacement_format_map") is not None else None,
-                "allow_format_flatten": bool(target.get("allow_format_flatten", False)),
-                "auto_inherit_format_map": bool(target.get("auto_inherit_format_map", False)),
-                "two_pass": bool(target.get("two_pass", False)),
-                "allow_two_pass_overlap": bool(target.get("allow_two_pass_overlap", False)),
-                "revision_scoped_format_change": bool(target.get("revision_scoped_format_change", False)),
-                "format_authorization": target.get("format_authorization"),
-                "format_operations": list(target.get("format_operations", [])),
-                "target_ref": target.get("target_ref"),
-                "target_identity_mode": target.get("target_identity_mode"),
-                "source_sha256": target.get("source_sha256"),
-            }
-            if "p_idx" in target: edit["p_idx"] = target["p_idx"]
-            scoped_ops = _scoped_format_operations(plan, item["id"], target_index, target)
-            edit["authorized_ranges"] = authorized_ranges_from_format_operations(
-                scoped_ops, str(target.get("replace", ""))
-            )
-            grouped[(target["input_file"], target["output_file"])].append(edit)
+            for physical in _physical_target_views(target):
+                edit = {
+                    "find": physical["find"], "replace": physical["replace"],
+                    "action": physical.get("action", "replace"),
+                    "anchor_text": physical.get("anchor_text"),
+                    "position": physical.get("position"),
+                    "inserted_text": physical.get("inserted_text"),
+                    "inserted_format_map": copy.deepcopy(physical.get("inserted_format_map")),
+                    "part": physical.get("part", "word/document.xml"),
+                    "revision_item_id": item["id"], "reviewer": item["reviewer"],
+                    "target_id": physical.get("target_id", f"{item['id']}:{target_index}"),
+                    "supersedes_target_ids": list(physical.get("supersedes_target_ids", [])),
+                    "repair_class": physical.get("repair_class"),
+                    "document": physical["document"], "location": physical.get("location", ""),
+                    "operation_id": physical.get("operation_id"),
+                    "source_comment_ids": list(physical.get("source_comment_ids", [])),
+                    "instruction_requirement_ids": list(physical.get("instruction_requirement_ids", [])),
+                    "author_decision_ref": physical.get("author_decision_ref"),
+                    "location_phrase": physical.get("location_phrase"),
+                    "target_index": target_index,
+                    "authorized_change": physical.get("authorized_change"),
+                    "protected_spans": list(physical.get("protected_spans", [])),
+                    "replacement_format_map": list(physical.get("replacement_format_map", []))
+                        if physical.get("replacement_format_map") is not None else None,
+                    "allow_format_flatten": bool(physical.get("allow_format_flatten", False)),
+                    "auto_inherit_format_map": bool(physical.get("auto_inherit_format_map", False)),
+                    "two_pass": bool(physical.get("two_pass", False)),
+                    "allow_two_pass_overlap": bool(physical.get("allow_two_pass_overlap", False)),
+                    "revision_scoped_format_change": bool(physical.get("revision_scoped_format_change", False)),
+                    "format_authorization": physical.get("format_authorization"),
+                    "format_operations": list(physical.get("format_operations", [])),
+                    "target_ref": physical.get("target_ref"),
+                    "target_identity_mode": physical.get("target_identity_mode"),
+                    "source_sha256": physical.get("source_sha256"),
+                }
+                if "p_idx" in physical: edit["p_idx"] = physical["p_idx"]
+                scoped_ops = _scoped_format_operations(plan, item["id"], target_index, physical)
+                edit["authorized_ranges"] = authorized_ranges_from_format_operations(
+                    scoped_ops, str(physical.get("replace", ""))
+                )
+                grouped[(physical["input_file"], physical["output_file"])].append(edit)
     outputs = [str(Path(out).expanduser().resolve()) for _, out in grouped]
     inputs = [str(Path(inp).expanduser().resolve()) for inp, _ in grouped]
     if len(outputs) != len(set(outputs)): raise ValueError("Different input groups cannot write to the same output.")
@@ -3636,12 +4042,10 @@ def verify_script_integrity(
             word_end = start + len(norm_token)
             while word_end < len(replacement) and not replacement[word_end].isspace():
                 word_end += 1
-            # A scoped superscript/subscript operation refines the script extent
-            # inside the containing word. A baseline restoration only clears its
-            # exact token; other script tokens in the word remain preserved.
-            if alignment != "baseline":
-                for offset in range(word_start, word_end):
-                    expected_by_offset.pop(offset, None)
+            # A scoped operation refines only its exact token. Source-Run
+            # alignments derived from replacement_format_map remain expected
+            # on adjacent characters in the same word; an explicit operation
+            # must not erase those independent mapped expectations.
             for i in range(start, start + len(norm_token)):
                 if not replacement[i].isspace():
                     expected_by_offset[i] = alignment
@@ -3769,13 +4173,11 @@ def verify_character_format_integrity(
     target: Mapping[str, Any],
     authorized_format_operations: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Independent character-level italic/bold/script integrity audit.
+    """Independent character-level bold/italic integrity audit.
 
-    Expectations are derived from the ORIGINAL document and the exact source
-    character correspondence, refined only by explicitly scoped FormatChange
-    operations. The Apply-written replacement_format_map is never used as the
-    source of truth. Both the Marked (accepted) view and the Clean view of the
-    actual output DOCX are inspected.
+    Superscript and subscript are exclusively audited by verify_script_integrity,
+    which receives the validated source-Run mapping and explicit script operations.
+    This gate checks non-script character formatting in both Marked and Clean views.
     """
     result: dict[str, Any] = {
         "checked": False,
@@ -3831,21 +4233,8 @@ def verify_character_format_integrity(
         result["unverified"].append("source anchor is not unique in the original paragraph")
         return result
 
-    # Source-inherited script is audited by the existing script_integrity gate.
-    # This full-format gate derives script expectations only from explicit
-    # scoped FormatChanges and Unicode script characters in the replacement.
-    # When an author format contract exists, script is authoritative only if
-    # that contract requires it. Source-inherited script alone must not make a
-    # wrong script token pass.
-    source_script_allowed = set() if target.get("format_operation_contract") else {
-        offset for offset, flags in enumerate(expected_flags)
-        if flags.intersection({"superscript", "subscript"})
-    }
-    script_allowed = set(source_script_allowed)
-    expected_flags = [
-        frozenset(flag for flag in flags if flag not in {"superscript", "subscript"})
-        for flags in expected_flags
-    ]
+    # Script alignment is deliberately excluded here and checked by the
+    # independent script_integrity gate using the validated source-Run map.
     ops = [op for op in (authorized_format_operations or target.get("format_operations") or [])
            if isinstance(op, dict)]
     all_ops = list(ops)
@@ -3888,43 +4277,6 @@ def verify_character_format_integrity(
                     else:
                         flags.discard(name)
                     expected_flags[offset] = frozenset(flags)
-            alignment = properties.get("vertAlign")
-            if alignment not in {"baseline", "superscript", "subscript"}:
-                continue
-            word_start = start
-            while word_start > 0 and not replacement[word_start - 1].isspace():
-                word_start -= 1
-            word_end = start + len(token)
-            while word_end < len(replacement) and not replacement[word_end].isspace():
-                word_end += 1
-            if alignment != "baseline":
-                for offset in range(word_start, word_end):
-                    expected_flags[offset] = frozenset(
-                        flag for flag in expected_flags[offset]
-                        if flag not in {"superscript", "subscript"})
-            for offset in range(start, start + len(token)):
-                if replacement[offset].isspace():
-                    continue
-                flags = set(expected_flags[offset])
-                flags.discard("superscript")
-                flags.discard("subscript")
-                if alignment in {"superscript", "subscript"}:
-                    flags.add(alignment)
-                    script_allowed.add(offset)
-                else:
-                    script_allowed.discard(offset)
-                expected_flags[offset] = frozenset(flags)
-
-    for offset, character in enumerate(replacement):
-        try:
-            script = _script_character(character)
-        except ValueError:
-            script = None
-        if script:
-            flags = set(expected_flags[offset])
-            flags.add(script[0])
-            expected_flags[offset] = frozenset(flags)
-            script_allowed.add(offset)
 
     for label, paragraph in (("marked", marked_paragraph), ("clean", clean_paragraph)):
         if paragraph is None:
@@ -3955,12 +4307,11 @@ def verify_character_format_integrity(
             run_cursor += len(run_text)
         for offset in range(len(output_replacement)):
             result["checked_characters"] += 1
-            expected = set(expected_flags[offset])
-            observed = actual[offset]
-            if offset in script_allowed:
-                expected.update(
-                    flag for flag in observed
-                    if flag in {"superscript", "subscript"})
+            expected = set(expected_flags[offset]).difference({"superscript", "subscript"})
+            observed = frozenset(
+                flag for flag in actual[offset]
+                if flag not in {"superscript", "subscript"}
+            )
             if expected == observed:
                 continue
             result["violations"].append({
@@ -4515,28 +4866,95 @@ def _verify_paragraph_format_integrity(
     }
 
 
+def _linked_script_source_target(
+    plan: Mapping[str, Any],
+    item_id: str,
+    target_index: int,
+    target: Mapping[str, Any],
+) -> Mapping[str, Any]:
+    """Resolve a format-only target to its unique source-backed prose target.
+
+    A format-only target has find == replace, so it cannot independently
+    reconstruct source-Run script inheritance. Prefer its explicit
+    applies_to_target_index binding; retain a narrow legacy fallback only
+    when exactly one same-paragraph prose target produces the same text.
+    """
+    find = target.get("find")
+    replacement = target.get("replace")
+    if not isinstance(find, str) or not isinstance(replacement, str) or find != replacement:
+        return target
+
+    items = [
+        item for item in plan.get("revision_items", [])
+        if isinstance(item, Mapping) and item.get("id") == item_id
+    ]
+    if len(items) != 1:
+        return target
+    targets = items[0].get("targets", [])
+    if not isinstance(targets, list):
+        return target
+
+    def same_scope(candidate: Any) -> bool:
+        return (
+            isinstance(candidate, Mapping)
+            and isinstance(candidate.get("find"), str)
+            and candidate.get("find") != candidate.get("replace")
+            and candidate.get("replace") == replacement
+            and candidate.get("document") == target.get("document")
+            and candidate.get("part", "word/document.xml")
+                == target.get("part", "word/document.xml")
+            and candidate.get("p_idx") == target.get("p_idx")
+        )
+
+    binding = target.get("applies_to_target_index")
+    if isinstance(binding, int) and not isinstance(binding, bool):
+        if 0 <= binding < len(targets) and same_scope(targets[binding]):
+            return targets[binding]
+        return target
+
+    candidates = [candidate for candidate in targets if same_scope(candidate)]
+    return candidates[0] if len(candidates) == 1 else target
+
+
 def _verify_inserted_script_scope(
     inserted_runs: list[ET.Element],
     inserted_text: str,
     format_operations: Any,
-    inherited_alignments: dict[int, str] | None = None,
+    inherited_alignments: Mapping[int, str] | None = None,
 ) -> dict[str, Any]:
-    """Verify that inserted superscript/subscript characters stay inside authorized targets."""
+    """Verify inserted script formatting against source-Run inheritance and explicit operations."""
     if not isinstance(format_operations, list):
         return {"passed": False, "checked": True, "errors": ["format_operations must be an array."]}
+
+    expected_by_offset: dict[int, str] = {}
+    errors: list[str] = []
+    if inherited_alignments is not None:
+        if not isinstance(inherited_alignments, Mapping):
+            errors.append("inherited_alignments must be a character-offset mapping.")
+        else:
+            for offset, alignment in inherited_alignments.items():
+                if (
+                    not isinstance(offset, int) or isinstance(offset, bool)
+                    or not 0 <= offset < len(inserted_text)
+                    or alignment not in {"superscript", "subscript"}
+                ):
+                    errors.append("inherited_alignments contains an invalid offset or script alignment.")
+                    continue
+                expected_by_offset[offset] = alignment
+
     script_operations = []
     for index, operation in enumerate(format_operations):
         if not isinstance(operation, dict):
             return {"passed": False, "checked": True, "errors": [f"format_operations[{index}] is malformed."]}
         properties = operation.get("properties")
         alignment = properties.get("vertAlign") if isinstance(properties, dict) else None
-        if alignment in {"superscript", "subscript"}:
+        if alignment in {"baseline", "superscript", "subscript"}:
             script_operations.append((index, operation, alignment))
-    if not script_operations:
+
+    if not script_operations and not expected_by_offset and not errors:
         return {"passed": True, "checked": False, "errors": []}
 
-    expected_by_offset: dict[int, str] = {}
-    errors: list[str] = []
+    explicit_by_offset: dict[int, str] = {}
     for index, operation, alignment in script_operations:
         token = operation.get("find")
         if not isinstance(token, str) or not token:
@@ -4565,10 +4983,17 @@ def _verify_inserted_script_scope(
             errors.append(f"format_operations[{index}] scope does not select its declared script token.")
             continue
         for offset in range(start, start + len(token)):
-            prior = expected_by_offset.get(offset)
+            prior = explicit_by_offset.get(offset)
             if prior is not None and prior != alignment:
                 errors.append(f"Conflicting script FormatChange operations overlap at inserted offset {offset}.")
-            expected_by_offset[offset] = alignment
+                continue
+            explicit_by_offset[offset] = alignment
+            if alignment == "baseline":
+                expected_by_offset.pop(offset, None)
+            else:
+                # Explicit author-approved formatting refines only its exact
+                # token. It must not erase adjacent source-Run-derived script.
+                expected_by_offset[offset] = alignment
 
     actual_by_offset: list[str | None] = []
     actual_text_parts: list[str] = []
@@ -4595,7 +5020,13 @@ def _verify_inserted_script_scope(
                 errors.append(
                     f"Unrequested {actual} formatting at inserted offset {offset} ({inserted_text[offset:offset + 24]!r})."
                 )
-    return {"passed": not errors, "checked": True, "errors": errors}
+    return {
+        "passed": not errors,
+        "checked": True,
+        "inherited_script_characters": len(inherited_alignments or {}),
+        "explicit_script_characters": len(explicit_by_offset),
+        "errors": errors,
+    }
 
 
 def verify_apply_report(
@@ -4623,6 +5054,7 @@ def verify_apply_report(
     results = []
     delegated_operation_ids = set(_reference_citation_delegations(plan))
     covered_prose_targets = _reference_citation_transaction_coverage(plan)
+    composite_extra = 0
     expected_ref_set = (
         None if expected_target_refs is None
         else {(str(item_id), index) for item_id, index in expected_target_refs}
@@ -4639,631 +5071,663 @@ def verify_apply_report(
                 if (str(item.get("id")), index) in expected_ref_set
             ]
         item_id = item.get("id", "")
-        for target_index, target in pairs:
+        for target_index, logical_target in pairs:
             if (item_id, target_index) in covered_prose_targets:
                 continue
-            if target.get("operation_id") in delegated_operation_ids:
+            if logical_target.get("operation_id") in delegated_operation_ids:
                 continue
-            output_path = str(Path(target["output_file"]).expanduser().resolve())
-            part = target.get("part", "word/document.xml")
-            key = (item_id, target["document"], output_path, part, target["find"], target["replace"])
-            matches = report_index.get(key, [])
-            operation_id = target.get("operation_id")
-            if isinstance(operation_id, str) and operation_id.strip():
-                matches = [
-                    pair for pair in matches
-                    if pair[1].get("operation_id") == operation_id
-                ]
-            source_p_idx = target.get("p_idx")
-            if isinstance(source_p_idx, int) and not isinstance(source_p_idx, bool):
-                matches = [
-                    pair for pair in matches
-                    if pair[1].get("p_idx") == source_p_idx
-                ]
-            result = {
-                "revision_item_id": item_id,
-                "target_id": target.get("target_id", f"{item_id}:{target_index}"),
-                "supersedes_target_ids": list(target.get("supersedes_target_ids", [])),
-                "repair_class": target.get("repair_class"),
-                "document": target["document"],
-                "output_file": output_path, "part": part, "location": target.get("location", ""),
-                "find": target["find"], "replace": target["replace"],
-                "action": target.get("action", "replace"),
-                "anchor_text": target.get("anchor_text"),
-                "position": target.get("position"),
-                "inserted_text": target.get("inserted_text"),
-                "status": "failed", "checks": {}
-            }
-            if len(matches) != 1:
-                result["reason"] = "Apply report is missing this target or contains duplicate records."
-                results.append(result)
-                continue
-            document_report, edit = matches[0]
-            if edit.get("status") != "applied":
-                result["reason"] = "Apply report does not mark the edit as applied."
-                results.append(result)
-                continue
-            source = Path(output_path)
-            if not source.is_file():
-                result["reason"] = "Revised output file does not exist."
-                results.append(result)
-                continue
-            try:
-                with zipfile.ZipFile(source, "r") as archive:
-                    bad_member = archive.testzip()
-                    if bad_member:
-                        raise ValueError(f"ZIP CRC error in {bad_member}")
-                    if part not in archive.namelist():
-                        raise ValueError(f"Word XML part is missing: {part}")
-                    root = parse_xml(archive.read(part))
-                paragraphs = root.findall(".//w:body//w:p", NS) if part == "word/document.xml" else root.findall(".//w:p", NS)
-                p_idx = edit.get("p_idx")
-
-                # Correct revision IDs/text are insufficient if the new text was
-                # inserted at the wrong point in its paragraph.
-                input_value = document_report.get("input_file")
-                if not input_value:
-                    raise ValueError(
-                        "Apply report is missing input_file; exact target-position verification cannot run."
-                    )
-                input_path = Path(input_value).expanduser().resolve()
-                if not input_path.is_file():
-                    raise ValueError(
-                        f"Source DOCX is missing; exact target-position verification cannot run: {input_path}"
-                    )
-                with zipfile.ZipFile(input_path, "r") as source_archive:
-                    if part not in source_archive.namelist():
-                        raise ValueError(f"Source Word XML part is missing: {part}")
-                    source_root = parse_xml(source_archive.read(part))
-                source_paragraphs = (
-                    source_root.findall(".//w:body//w:p", NS)
-                    if part == "word/document.xml"
-                    else source_root.findall(".//w:p", NS)
-                )
-                if target.get("action", "replace") == "insert_paragraph":
-                    if not isinstance(p_idx, int) or isinstance(p_idx, bool) or not 0 <= p_idx < len(source_paragraphs):
-                        raise ValueError("Insertion anchor index is outside the source document.")
-                    source_anchor = source_paragraphs[p_idx]
-                    anchor_text = target.get("anchor_text")
-                    requested_inserted_text = target.get("inserted_text")
-                    inserted_text = (
-                        normalize_script_characters(requested_inserted_text)
-                        if isinstance(requested_inserted_text, str) else None
-                    )
-                    position = target.get("position")
-                    if not isinstance(anchor_text, str) or not anchor_text or not isinstance(inserted_text, str) or not inserted_text:
-                        raise ValueError("Approved paragraph insertion is missing its exact anchor or inserted text.")
-                    source_anchor_text = _accepted_paragraph_text(source_anchor)
-                    if source_anchor_text.count(anchor_text) != 1:
-                        raise ValueError("Insertion anchor is not unique in the exact source paragraph.")
-                    bookmark_name = edit.get("bookmark_name")
-                    bookmark_id = edit.get("bookmark_id")
-                    insert_id = edit.get("insert_revision_id")
-                    if not isinstance(bookmark_name, str) or not bookmark_name:
-                        raise ValueError("Apply report is missing the insertion idempotence marker.")
-                    marker_nodes = [
-                        node for node in root.findall(".//w:bookmarkStart", NS)
-                        if node.get(qn("name")) == bookmark_name
+            physical_views = _physical_target_views(logical_target)
+            if len(physical_views) > 1:
+                composite_extra += len(physical_views) - 1
+            for target in physical_views:
+                output_path = str(Path(target["output_file"]).expanduser().resolve())
+                part = target.get("part", "word/document.xml")
+                key = (item_id, target["document"], output_path, part, target["find"], target["replace"])
+                matches = report_index.get(key, [])
+                operation_id = target.get("operation_id")
+                if isinstance(operation_id, str) and operation_id.strip():
+                    matches = [
+                        pair for pair in matches
+                        if pair[1].get("operation_id") == operation_id
                     ]
-                    if len(marker_nodes) != 1:
-                        raise ValueError("Insertion operation marker is missing or duplicated.")
-                    inserted_paragraph = marker_nodes[0].getparent()
-                    if inserted_paragraph is None or inserted_paragraph.tag != qn("p"):
-                        raise ValueError("Insertion operation marker is not inside a Word paragraph.")
-                    end_nodes = [
-                        node for node in inserted_paragraph.findall("w:bookmarkEnd", NS)
-                        if node.get(qn("id")) == str(bookmark_id)
+                source_p_idx = target.get("p_idx")
+                if isinstance(source_p_idx, int) and not isinstance(source_p_idx, bool):
+                    matches = [
+                        pair for pair in matches
+                        if pair[1].get("p_idx") == source_p_idx
                     ]
-                    if len(end_nodes) != 1:
-                        raise ValueError("Insertion operation bookmark has no unique matching end marker.")
-                    insertion_nodes = [
-                        node for node in inserted_paragraph.findall("w:ins", NS)
-                        if node.get(qn("id")) == str(insert_id)
-                    ]
-                    if len(insertion_nodes) != 1:
-                        raise ValueError("Tracked insertion wrapper is missing or duplicated.")
-                    insertion = insertion_nodes[0]
-                    actual_inserted_text = "".join(
-                        node.text or "" for node in insertion.findall(".//w:t", NS)
-                    )
-                    if actual_inserted_text != inserted_text:
-                        raise ValueError("Tracked paragraph insertion text differs from the approved text.")
-                    output_paragraphs = paragraphs
-                    inserted_index = next(
-                        (idx for idx, candidate in enumerate(output_paragraphs) if candidate is inserted_paragraph),
-                        None,
-                    )
-                    if inserted_index is None:
-                        raise ValueError("Inserted paragraph is not part of the document body.")
-                    para_id_attr = "{http://schemas.microsoft.com/office/word/2010/wordml}paraId"
-                    # The insertion anchor can itself be edited by another operation
-                    # in this same approved revision item (for example, inserting a
-                    # new bibliography entry before an entry that is renumbered in
-                    # the same transaction). Reconstruct only those exact, applied
-                    # replacements against the source paragraph; never fuzzy-match
-                    # or infer a changed anchor from nearby text.
-                    expected_anchor_text = source_anchor_text
-                    for related_edit in document_report.get("results", []):
-                        if (
-                            related_edit.get("status") != "applied"
-                            or related_edit.get("revision_item_id") != edit.get("revision_item_id")
-                            or related_edit.get("part", "word/document.xml") != part
-                            or related_edit.get("p_idx") != p_idx
-                            or related_edit.get("action", "replace") == "insert_paragraph"
-                        ):
-                            continue
-                        related_find = related_edit.get("find")
-                        related_replace = related_edit.get("replace")
-                        if (
-                            not isinstance(related_find, str)
-                            or not related_find
-                            or not isinstance(related_replace, str)
-                        ):
-                            raise ValueError(
-                                "Applied edits to the insertion anchor contain an invalid exact replacement."
-                            )
-                        if expected_anchor_text.count(related_find) != 1:
-                            raise ValueError(
-                                "Approved edits to the insertion anchor cannot be replayed uniquely."
-                            )
-                        expected_anchor_text = expected_anchor_text.replace(
-                            related_find, related_replace, 1
-                        )
-
-                    source_para_id = source_anchor.get(para_id_attr)
-                    if source_para_id:
-                        anchor_matches = [
-                            (idx, candidate) for idx, candidate in enumerate(output_paragraphs)
-                            if candidate.get(para_id_attr) == source_para_id
-                        ]
-                    else:
-                        anchor_matches = [
-                            (idx, candidate) for idx, candidate in enumerate(output_paragraphs)
-                            if _accepted_paragraph_text(candidate) == expected_anchor_text
-                        ]
-                    if len(anchor_matches) != 1:
-                        raise ValueError(
-                            "Original insertion anchor cannot be uniquely located after exact approved edits."
-                        )
-                    anchor_index, output_anchor = anchor_matches[0]
-                    anchor_text_after_approved_edits = (
-                        _accepted_paragraph_text(output_anchor) == expected_anchor_text
-                    )
-                    position_ok = (
-                        inserted_index < anchor_index if position == "before"
-                        else inserted_index > anchor_index if position == "after"
-                        else False
-                    ) and anchor_text_after_approved_edits
-                    source_ppr = source_anchor.find("w:pPr", NS)
-                    inserted_ppr = inserted_paragraph.find("w:pPr", NS)
-                    source_ppr_bytes = ET.tostring(source_ppr, method="c14n") if source_ppr is not None else b""
-                    inserted_ppr_bytes = ET.tostring(inserted_ppr, method="c14n") if inserted_ppr is not None else b""
-                    paragraph_style_ok = source_ppr_bytes == inserted_ppr_bytes
-                    inserted_runs = insertion.findall(".//w:r", NS)
-                    from co_reviewer.document_engine import build_paragraph_insertion_runs
-                    independently_expected_runs, inserted_format_map_resolution = (
-                        build_paragraph_insertion_runs(
-                            source_anchor, anchor_text, requested_inserted_text,
-                            target.get("inserted_format_map"),
-                        )
-                    )
-                    expected_run_pairs = [
-                        (
-                            "".join(node.text or "" for node in run.findall("w:t", NS)),
-                            _direct_run_format_sha256(run),
-                        )
-                        for run in independently_expected_runs
-                    ]
-                    actual_run_pairs = [
-                        (
-                            "".join(node.text or "" for node in run.findall("w:t", NS)),
-                            _direct_run_format_sha256(run),
-                        )
-                        for run in inserted_runs
-                    ]
-                    run_format_ok = bool(expected_run_pairs) and expected_run_pairs == actual_run_pairs
-                    inserted_map_matches_plan = edit.get("inserted_format_map") == target.get("inserted_format_map")
-                    accepted_inserted_text = _accepted_paragraph_text(inserted_paragraph)
-                    accepted_text_ok = accepted_inserted_text == inserted_text
-                    result["checks"] = {
-                        "output_exists": True,
-                        "zip_crc": "passed",
-                        "operation_marker_unique": len(marker_nodes) == 1 and len(end_nodes) == 1,
-                        "tracked_insertion_exact": len(insertion_nodes) == 1 and actual_inserted_text == inserted_text,
-                        "accepted_paragraph_text_exact": accepted_text_ok,
-                        "paragraph_position": position_ok,
-                        "anchor_text_after_approved_edits": anchor_text_after_approved_edits,
-                        "paragraph_style_inherited": paragraph_style_ok,
-                        "inserted_run_format_preserved": run_format_ok,
-                        "inserted_format_map_source_resolved": True,
-                        "inserted_format_map_matches_approved_plan": inserted_map_matches_plan,
-                        "inserted_format_map_resolution": inserted_format_map_resolution,
-                        "insert_revision_id": insert_id,
-                        "bookmark_name": bookmark_name,
-                    }
-                    result["p_idx"] = inserted_index
-                    if all((accepted_text_ok, position_ok, paragraph_style_ok, run_format_ok, inserted_map_matches_plan)):
-                        result["status"] = "verified"
-                    else:
-                        result["reason"] = (
-                            "Paragraph insertion verification failed: "
-                            + "; ".join(
-                                name for name, passed in (
-                                    ("accepted text", accepted_text_ok),
-                                    ("before/after position", position_ok),
-                                    ("paragraph style", paragraph_style_ok),
-                                    ("inserted run formatting", run_format_ok),
-                                    ("approved inserted-format map", inserted_map_matches_plan),
-                                ) if not passed
-                            )
-                        )
+                result = {
+                    "revision_item_id": item_id,
+                    "operation_id": operation_id,
+                    "composite_segment_role": target.get("composite_segment_role"),
+                    "target_index": target_index,
+                    "target_id": target.get("target_id", f"{item_id}:{target_index}"),
+                    "supersedes_target_ids": list(target.get("supersedes_target_ids", [])),
+                    "repair_class": target.get("repair_class"),
+                    "document": target["document"],
+                    "output_file": output_path, "part": part, "location": target.get("location", ""),
+                    "find": target["find"], "replace": target["replace"],
+                    "action": target.get("action", "replace"),
+                    "anchor_text": target.get("anchor_text"),
+                    "position": target.get("position"),
+                    "inserted_text": target.get("inserted_text"),
+                    "status": "failed", "checks": {}
+                }
+                if len(matches) != 1:
+                    result["reason"] = "Apply report is missing this target or contains duplicate records."
                     results.append(result)
                     continue
-                source_p_idx = p_idx
-                if (
-                    not isinstance(source_p_idx, int)
-                    or isinstance(source_p_idx, bool)
-                    or not 0 <= source_p_idx < len(source_paragraphs)
-                ):
-                    raise ValueError("Paragraph index from apply report is outside the source document.")
+                document_report, edit = matches[0]
+                if edit.get("status") != "applied":
+                    result["reason"] = "Apply report does not mark the edit as applied."
+                    results.append(result)
+                    continue
+                source = Path(output_path)
+                if not source.is_file():
+                    result["reason"] = "Revised output file does not exist."
+                    results.append(result)
+                    continue
+                try:
+                    with zipfile.ZipFile(source, "r") as archive:
+                        bad_member = archive.testzip()
+                        if bad_member:
+                            raise ValueError(f"ZIP CRC error in {bad_member}")
+                        if part not in archive.namelist():
+                            raise ValueError(f"Word XML part is missing: {part}")
+                        root = parse_xml(archive.read(part))
+                    paragraphs = root.findall(".//w:body//w:p", NS) if part == "word/document.xml" else root.findall(".//w:p", NS)
+                    p_idx = edit.get("p_idx")
 
-                # Apply inserts paragraphs into the output package without changing
-                # source-relative p_idx values on subsequent PatchOperations. Map
-                # every original paragraph to its output index before inspecting it.
-                insertions_before_target = 0
-                for insertion_edit in document_report.get("results", []):
-                    if (
-                        insertion_edit.get("status") != "applied"
-                        or insertion_edit.get("action") != "insert_paragraph"
-                        or insertion_edit.get("part", "word/document.xml") != part
-                    ):
-                        continue
-                    anchor_p_idx = insertion_edit.get("p_idx")
-                    insertion_position = insertion_edit.get("position")
-                    if (
-                        not isinstance(anchor_p_idx, int)
-                        or isinstance(anchor_p_idx, bool)
-                        or anchor_p_idx < 0
-                        or insertion_position not in {"before", "after"}
-                    ):
+                    # Correct revision IDs/text are insufficient if the new text was
+                    # inserted at the wrong point in its paragraph.
+                    input_value = document_report.get("input_file")
+                    if not input_value:
                         raise ValueError(
-                            "Apply report contains an insertion without a valid source anchor/position; "
-                            "source-to-output paragraph mapping is blocked."
+                            "Apply report is missing input_file; exact target-position verification cannot run."
                         )
-                    if (
-                        anchor_p_idx < source_p_idx
-                        or (anchor_p_idx == source_p_idx and insertion_position == "before")
-                    ):
-                        insertions_before_target += 1
-                output_p_idx = source_p_idx + insertions_before_target
-                if not 0 <= output_p_idx < len(paragraphs):
-                    raise ValueError("Mapped output paragraph index is outside the revised document.")
-                paragraph = paragraphs[output_p_idx]
-                expected_paragraph_text = _accepted_paragraph_text(source_paragraphs[source_p_idx])
-                for batch_edit in document_report.get("results", []):
-                    if batch_edit.get("status") != "applied":
-                        continue
-                    if (
-                        batch_edit.get("part", "word/document.xml") != part
-                        or batch_edit.get("p_idx") != source_p_idx
-                        or batch_edit.get("action", "replace") == "insert_paragraph"
-                    ):
-                        # A paragraph insertion is a separate output paragraph;
-                        # it does not replace text inside the original anchor.
-                        continue
-                    anchor_text = batch_edit.get("find")
-                    if not isinstance(anchor_text, str) or not anchor_text:
-                        raise ValueError("Apply report contains an invalid find anchor.")
-                    if expected_paragraph_text.count(anchor_text) != 1:
+                    input_path = Path(input_value).expanduser().resolve()
+                    if not input_path.is_file():
                         raise ValueError(
-                            "Apply report anchors cannot be replayed uniquely in the source paragraph; "
-                            "exact target-position verification is blocked."
+                            f"Source DOCX is missing; exact target-position verification cannot run: {input_path}"
                         )
-                    inserted_value = batch_edit.get("inserted_text")
-                    if not isinstance(inserted_value, str):
-                        inserted_value = str(batch_edit.get("replace", ""))
-                    expected_paragraph_text = expected_paragraph_text.replace(
-                        anchor_text, inserted_value, 1
+                    with zipfile.ZipFile(input_path, "r") as source_archive:
+                        if part not in source_archive.namelist():
+                            raise ValueError(f"Source Word XML part is missing: {part}")
+                        source_root = parse_xml(source_archive.read(part))
+                    source_paragraphs = (
+                        source_root.findall(".//w:body//w:p", NS)
+                        if part == "word/document.xml"
+                        else source_root.findall(".//w:p", NS)
                     )
-                actual_paragraph_text = _accepted_paragraph_text(paragraph)
-                exact_target_position = actual_paragraph_text == expected_paragraph_text
-
-                delete_id = edit.get("delete_revision_id")
-                insert_id = edit.get("insert_revision_id")
-                delete_nodes = [
-                    node for node in paragraph.findall(".//w:del", NS)
-                    if node.get(qn("id")) == str(delete_id)
-                ]
-                deleted = "".join(
-                    text_node.text or ""
-                    for node in delete_nodes
-                    for text_node in node.findall(".//w:delText", NS)
-                )
-                if insert_id is None:
-                    insert_nodes = []
-                    inserted = ""
-                else:
-                    insert_nodes = [
-                        node for node in paragraph.findall(".//w:ins", NS)
-                        if node.get(qn("id")) == str(insert_id)
-                    ]
-                    inserted = "".join(
-                        text_node.text or ""
-                        for node in insert_nodes
-                        for text_node in node.findall(".//w:t", NS)
-                    )
-                scoped_ops = _scoped_format_operations(plan, item_id, target_index, target)
-                pure_format_change = (
-                    target["find"] == target["replace"]
-                    and (bool(edit.get("format_changes")) or bool(scoped_ops))
-                    and delete_id is None and insert_id is None
-                )
-                old_ok = (
-                    not delete_nodes
-                    and target["find"] in actual_paragraph_text
-                    if pure_format_change else len(delete_nodes) == 1 and deleted == target["find"]
-                )
-                new_text = normalize_script_characters(edit.get("replace", target["replace"]))
-                new_ok = (
-                    not insert_nodes and new_text == target["find"]
-                    if pure_format_change else (
-                        len(insert_nodes) == 1 and inserted == new_text
-                        if new_text else insert_id is None and not inserted
-                    )
-                )
-                inserted_runs = [
-                    run for node in insert_nodes
-                    for run in node.findall(".//w:r", NS)
-                ]
-                expected_run_formats = edit.get(
-                    "inserted_run_format_signatures",
-                    edit.get("inserted_run_formats"),
-                )
-                if isinstance(expected_run_formats, list):
-                    actual_run_formats = []
-                    for run in inserted_runs:
-                        run_text = "".join(
-                            node.text or "" for node in run.findall("w:t", NS)
+                    if target.get("action", "replace") == "insert_paragraph":
+                        if not isinstance(p_idx, int) or isinstance(p_idx, bool) or not 0 <= p_idx < len(source_paragraphs):
+                            raise ValueError("Insertion anchor index is outside the source document.")
+                        source_anchor = source_paragraphs[p_idx]
+                        anchor_text = target.get("anchor_text")
+                        requested_inserted_text = target.get("inserted_text")
+                        inserted_text = (
+                            normalize_script_characters(requested_inserted_text)
+                            if isinstance(requested_inserted_text, str) else None
                         )
-                        vertical = run.find("w:rPr/w:vertAlign", NS)
-                        rpr = run.find("w:rPr", NS)
-                        bold = rpr.find("w:b", NS) if rpr is not None else None
-                        italic = rpr.find("w:i", NS) if rpr is not None else None
-                        size = rpr.find("w:sz", NS) if rpr is not None else None
-                        fonts = rpr.find("w:rFonts", NS) if rpr is not None else None
-                        actual_run_formats.append({
-                            "text": run_text,
-                            "vertical_alignment": vertical.get(qn("val")) if vertical is not None else None,
-                            "bold": bold is not None and bold.get(qn("val"), "1") not in {"0", "false", "off"},
-                            "italic": italic is not None and italic.get(qn("val"), "1") not in {"0", "false", "off"},
-                            "font_size_half_points": size.get(qn("val")) if size is not None else None,
-                            "fonts": dict(fonts.attrib) if fonts is not None else {},
-                            "direct_rpr_sha256": _direct_run_format_sha256(run),
-                        })
-                    def per_character_format(rows):
-                        return [
-                            (
-                                character,
-                                entry.get("vertical_alignment"),
-                                entry.get("bold"),
-                                entry.get("italic"),
-                                entry.get("font_size_half_points"),
-                                json.dumps(entry.get("fonts", {}), sort_keys=True),
-                                entry.get("direct_rpr_sha256"),
-                            )
-                            for entry in rows
-                            for character in entry.get("text", "")
+                        position = target.get("position")
+                        if not isinstance(anchor_text, str) or not anchor_text or not isinstance(inserted_text, str) or not inserted_text:
+                            raise ValueError("Approved paragraph insertion is missing its exact anchor or inserted text.")
+                        source_anchor_text = _accepted_paragraph_text(source_anchor)
+                        if source_anchor_text.count(anchor_text) != 1:
+                            raise ValueError("Insertion anchor is not unique in the exact source paragraph.")
+                        bookmark_name = edit.get("bookmark_name")
+                        bookmark_id = edit.get("bookmark_id")
+                        insert_id = edit.get("insert_revision_id")
+                        if not isinstance(bookmark_name, str) or not bookmark_name:
+                            raise ValueError("Apply report is missing the insertion idempotence marker.")
+                        marker_nodes = [
+                            node for node in root.findall(".//w:bookmarkStart", NS)
+                            if node.get(qn("name")) == bookmark_name
                         ]
-                    # Compare every inserted character's direct Run formatting;
-                    # run boundaries may differ after a Word save operation.
-                    # If an authorized Pass 2 FormatChange in the same paragraph
-                    # subsequently modified runs inside this <w:ins>, format_integrity
-                    # verifies the exact Pass 1 + Pass 2 overlaid run properties.
-                    has_pass2_format_on_ins = (
-                        not pure_format_change
-                        and any(run.find("w:rPr/w:rPrChange", NS) is not None for run in inserted_runs)
-                        and any(
-                            b.get("part", "word/document.xml") == part
-                            and b.get("p_idx") == p_idx
-                            and b.get("format_changes")
-                            and b.get("delete_revision_id") is None
-                            for b in document_report.get("results", [])
+                        if len(marker_nodes) != 1:
+                            raise ValueError("Insertion operation marker is missing or duplicated.")
+                        inserted_paragraph = marker_nodes[0].getparent()
+                        if inserted_paragraph is None or inserted_paragraph.tag != qn("p"):
+                            raise ValueError("Insertion operation marker is not inside a Word paragraph.")
+                        end_nodes = [
+                            node for node in inserted_paragraph.findall("w:bookmarkEnd", NS)
+                            if node.get(qn("id")) == str(bookmark_id)
+                        ]
+                        if len(end_nodes) != 1:
+                            raise ValueError("Insertion operation bookmark has no unique matching end marker.")
+                        insertion_nodes = [
+                            node for node in inserted_paragraph.findall("w:ins", NS)
+                            if node.get(qn("id")) == str(insert_id)
+                        ]
+                        if len(insertion_nodes) != 1:
+                            raise ValueError("Tracked insertion wrapper is missing or duplicated.")
+                        insertion = insertion_nodes[0]
+                        actual_inserted_text = "".join(
+                            node.text or "" for node in insertion.findall(".//w:t", NS)
                         )
-                    )
-                    native_script_format_preserved = has_pass2_format_on_ins or (
-                        per_character_format(actual_run_formats)
-                        == per_character_format(expected_run_formats)
-                    )
-                else:
-                    native_script_format_preserved = True
-                scoped_script_operations = []
-                if insert_id is not None:
-                    for operation in scoped_ops:
-                        properties = operation.get("properties")
+                        if actual_inserted_text != inserted_text:
+                            raise ValueError("Tracked paragraph insertion text differs from the approved text.")
+                        output_paragraphs = paragraphs
+                        inserted_index = next(
+                            (idx for idx, candidate in enumerate(output_paragraphs) if candidate is inserted_paragraph),
+                            None,
+                        )
+                        if inserted_index is None:
+                            raise ValueError("Inserted paragraph is not part of the document body.")
+                        para_id_attr = "{http://schemas.microsoft.com/office/word/2010/wordml}paraId"
+                        # The insertion anchor can itself be edited by another operation
+                        # in this same approved revision item (for example, inserting a
+                        # new bibliography entry before an entry that is renumbered in
+                        # the same transaction). Reconstruct only those exact, applied
+                        # replacements against the source paragraph; never fuzzy-match
+                        # or infer a changed anchor from nearby text.
+                        expected_anchor_text = source_anchor_text
+                        for related_edit in document_report.get("results", []):
+                            if (
+                                related_edit.get("status") != "applied"
+                                or related_edit.get("revision_item_id") != edit.get("revision_item_id")
+                                or related_edit.get("part", "word/document.xml") != part
+                                or related_edit.get("p_idx") != p_idx
+                                or related_edit.get("action", "replace") == "insert_paragraph"
+                            ):
+                                continue
+                            related_find = related_edit.get("find")
+                            related_replace = related_edit.get("replace")
+                            if (
+                                not isinstance(related_find, str)
+                                or not related_find
+                                or not isinstance(related_replace, str)
+                            ):
+                                raise ValueError(
+                                    "Applied edits to the insertion anchor contain an invalid exact replacement."
+                                )
+                            if expected_anchor_text.count(related_find) != 1:
+                                raise ValueError(
+                                    "Approved edits to the insertion anchor cannot be replayed uniquely."
+                                )
+                            expected_anchor_text = expected_anchor_text.replace(
+                                related_find, related_replace, 1
+                            )
+
+                        source_para_id = source_anchor.get(para_id_attr)
+                        if source_para_id:
+                            anchor_matches = [
+                                (idx, candidate) for idx, candidate in enumerate(output_paragraphs)
+                                if candidate.get(para_id_attr) == source_para_id
+                            ]
+                        else:
+                            anchor_matches = [
+                                (idx, candidate) for idx, candidate in enumerate(output_paragraphs)
+                                if _accepted_paragraph_text(candidate) == expected_anchor_text
+                            ]
+                        if len(anchor_matches) != 1:
+                            raise ValueError(
+                                "Original insertion anchor cannot be uniquely located after exact approved edits."
+                            )
+                        anchor_index, output_anchor = anchor_matches[0]
+                        anchor_text_after_approved_edits = (
+                            _accepted_paragraph_text(output_anchor) == expected_anchor_text
+                        )
+                        position_ok = (
+                            inserted_index < anchor_index if position == "before"
+                            else inserted_index > anchor_index if position == "after"
+                            else False
+                        ) and anchor_text_after_approved_edits
+                        source_ppr = source_anchor.find("w:pPr", NS)
+                        inserted_ppr = inserted_paragraph.find("w:pPr", NS)
+                        source_ppr_bytes = ET.tostring(source_ppr, method="c14n") if source_ppr is not None else b""
+                        inserted_ppr_bytes = ET.tostring(inserted_ppr, method="c14n") if inserted_ppr is not None else b""
+                        paragraph_style_ok = source_ppr_bytes == inserted_ppr_bytes
+                        inserted_runs = insertion.findall(".//w:r", NS)
+                        from co_reviewer.document_engine import build_paragraph_insertion_runs
+                        independently_expected_runs, inserted_format_map_resolution = (
+                            build_paragraph_insertion_runs(
+                                source_anchor, anchor_text, requested_inserted_text,
+                                target.get("inserted_format_map"),
+                            )
+                        )
+                        expected_run_pairs = [
+                            (
+                                "".join(node.text or "" for node in run.findall("w:t", NS)),
+                                _direct_run_format_sha256(run),
+                            )
+                            for run in independently_expected_runs
+                        ]
+                        actual_run_pairs = [
+                            (
+                                "".join(node.text or "" for node in run.findall("w:t", NS)),
+                                _direct_run_format_sha256(run),
+                            )
+                            for run in inserted_runs
+                        ]
+                        run_format_ok = bool(expected_run_pairs) and expected_run_pairs == actual_run_pairs
+                        inserted_map_matches_plan = edit.get("inserted_format_map") == target.get("inserted_format_map")
+                        accepted_inserted_text = _accepted_paragraph_text(inserted_paragraph)
+                        accepted_text_ok = accepted_inserted_text == inserted_text
+                        result["checks"] = {
+                            "output_exists": True,
+                            "zip_crc": "passed",
+                            "operation_marker_unique": len(marker_nodes) == 1 and len(end_nodes) == 1,
+                            "tracked_insertion_exact": len(insertion_nodes) == 1 and actual_inserted_text == inserted_text,
+                            "accepted_paragraph_text_exact": accepted_text_ok,
+                            "paragraph_position": position_ok,
+                            "anchor_text_after_approved_edits": anchor_text_after_approved_edits,
+                            "paragraph_style_inherited": paragraph_style_ok,
+                            "inserted_run_format_preserved": run_format_ok,
+                            "inserted_format_map_source_resolved": True,
+                            "inserted_format_map_matches_approved_plan": inserted_map_matches_plan,
+                            "inserted_format_map_resolution": inserted_format_map_resolution,
+                            "insert_revision_id": insert_id,
+                            "bookmark_name": bookmark_name,
+                        }
+                        result["p_idx"] = inserted_index
+                        if all((accepted_text_ok, position_ok, paragraph_style_ok, run_format_ok, inserted_map_matches_plan)):
+                            result["status"] = "verified"
+                        else:
+                            result["reason"] = (
+                                "Paragraph insertion verification failed: "
+                                + "; ".join(
+                                    name for name, passed in (
+                                        ("accepted text", accepted_text_ok),
+                                        ("before/after position", position_ok),
+                                        ("paragraph style", paragraph_style_ok),
+                                        ("inserted run formatting", run_format_ok),
+                                        ("approved inserted-format map", inserted_map_matches_plan),
+                                    ) if not passed
+                                )
+                            )
+                        results.append(result)
+                        continue
+                    source_p_idx = p_idx
+                    if (
+                        not isinstance(source_p_idx, int)
+                        or isinstance(source_p_idx, bool)
+                        or not 0 <= source_p_idx < len(source_paragraphs)
+                    ):
+                        raise ValueError("Paragraph index from apply report is outside the source document.")
+
+                    # Apply inserts paragraphs into the output package without changing
+                    # source-relative p_idx values on subsequent PatchOperations. Map
+                    # every original paragraph to its output index before inspecting it.
+                    insertions_before_target = 0
+                    for insertion_edit in document_report.get("results", []):
                         if (
-                            not isinstance(properties, dict)
-                            or properties.get("vertAlign") not in {"superscript", "subscript"}
+                            insertion_edit.get("status") != "applied"
+                            or insertion_edit.get("action") != "insert_paragraph"
+                            or insertion_edit.get("part", "word/document.xml") != part
                         ):
                             continue
-                        token = operation.get("find")
-                        scope_find = operation.get("scope_find")
-                        scope_offset = operation.get("scope_offset")
-                        if scope_find == inserted and isinstance(scope_offset, int) and not isinstance(scope_offset, bool):
-                            if inserted[scope_offset:scope_offset + len(str(token))] == token:
-                                scoped_script_operations.append(operation)
-                script_scope_integrity = (
-                    _verify_inserted_script_scope(
-                        inserted_runs,
-                        inserted,
-                        scoped_script_operations,
+                        anchor_p_idx = insertion_edit.get("p_idx")
+                        insertion_position = insertion_edit.get("position")
+                        if (
+                            not isinstance(anchor_p_idx, int)
+                            or isinstance(anchor_p_idx, bool)
+                            or anchor_p_idx < 0
+                            or insertion_position not in {"before", "after"}
+                        ):
+                            raise ValueError(
+                                "Apply report contains an insertion without a valid source anchor/position; "
+                                "source-to-output paragraph mapping is blocked."
+                            )
+                        if (
+                            anchor_p_idx < source_p_idx
+                            or (anchor_p_idx == source_p_idx and insertion_position == "before")
+                        ):
+                            insertions_before_target += 1
+                    output_p_idx = source_p_idx + insertions_before_target
+                    if not 0 <= output_p_idx < len(paragraphs):
+                        raise ValueError("Mapped output paragraph index is outside the revised document.")
+                    paragraph = paragraphs[output_p_idx]
+                    expected_paragraph_text = _accepted_paragraph_text(source_paragraphs[source_p_idx])
+                    for batch_edit in document_report.get("results", []):
+                        if batch_edit.get("status") != "applied":
+                            continue
+                        if (
+                            batch_edit.get("part", "word/document.xml") != part
+                            or batch_edit.get("p_idx") != source_p_idx
+                            or batch_edit.get("action", "replace") == "insert_paragraph"
+                        ):
+                            # A paragraph insertion is a separate output paragraph;
+                            # it does not replace text inside the original anchor.
+                            continue
+                        anchor_text = batch_edit.get("find")
+                        if not isinstance(anchor_text, str) or not anchor_text:
+                            raise ValueError("Apply report contains an invalid find anchor.")
+                        if expected_paragraph_text.count(anchor_text) != 1:
+                            raise ValueError(
+                                "Apply report anchors cannot be replayed uniquely in the source paragraph; "
+                                "exact target-position verification is blocked."
+                            )
+                        inserted_value = batch_edit.get("inserted_text")
+                        if not isinstance(inserted_value, str):
+                            inserted_value = str(batch_edit.get("replace", ""))
+                        expected_paragraph_text = expected_paragraph_text.replace(
+                            anchor_text, inserted_value, 1
+                        )
+                    actual_paragraph_text = _accepted_paragraph_text(paragraph)
+                    exact_target_position = actual_paragraph_text == expected_paragraph_text
+
+                    delete_id = edit.get("delete_revision_id")
+                    insert_id = edit.get("insert_revision_id")
+                    delete_nodes = [
+                        node for node in paragraph.findall(".//w:del", NS)
+                        if node.get(qn("id")) == str(delete_id)
+                    ]
+                    deleted = "".join(
+                        text_node.text or ""
+                        for node in delete_nodes
+                        for text_node in node.findall(".//w:delText", NS)
                     )
-                    if insert_id is not None
-                    else {"passed": True, "checked": False, "errors": []}
-                )
-                format_changes_preserved, format_change_details = _verify_format_changes(
-                    paragraph,
-                    edit.get("format_changes", []),
-                    edit.get("format_operations", []),
-                )
-                target_revision_ids = {
-                    delete_id, insert_id,
-                    *(record.get("revision_id") for record in edit.get("format_changes", [])
-                      if isinstance(record, Mapping)),
-                }
-                for _linked_index, linked in _linked_format_targets(plan, item_id, target_index, target):
-                    linked_result = next(
-                        (
-                            candidate for candidate in document_report.get("results", [])
-                            if candidate.get("revision_item_id") == item_id
-                            and candidate.get("find") == linked.get("find")
-                            and candidate.get("replace") == linked.get("replace")
-                            and candidate.get("p_idx") == linked.get("p_idx")
-                        ),
+                    if insert_id is None:
+                        insert_nodes = []
+                        inserted = ""
+                    else:
+                        insert_nodes = [
+                            node for node in paragraph.findall(".//w:ins", NS)
+                            if node.get(qn("id")) == str(insert_id)
+                        ]
+                        inserted = "".join(
+                            text_node.text or ""
+                            for node in insert_nodes
+                            for text_node in node.findall(".//w:t", NS)
+                        )
+                    scoped_ops = _scoped_format_operations(plan, item_id, target_index, target)
+                    pure_format_change = (
+                        target["find"] == target["replace"]
+                        and (bool(edit.get("format_changes")) or bool(scoped_ops))
+                        and delete_id is None and insert_id is None
+                    )
+                    old_ok = (
+                        not delete_nodes
+                        and target["find"] in actual_paragraph_text
+                        if pure_format_change else len(delete_nodes) == 1 and deleted == target["find"]
+                    )
+                    new_text = normalize_script_characters(edit.get("replace", target["replace"]))
+                    new_ok = (
+                        not insert_nodes and new_text == target["find"]
+                        if pure_format_change else (
+                            len(insert_nodes) == 1 and inserted == new_text
+                            if new_text else insert_id is None and not inserted
+                        )
+                    )
+                    inserted_runs = [
+                        run for node in insert_nodes
+                        for run in node.findall(".//w:r", NS)
+                    ]
+                    expected_run_formats = edit.get(
+                        "inserted_run_format_signatures",
+                        edit.get("inserted_run_formats"),
+                    )
+                    if isinstance(expected_run_formats, list):
+                        actual_run_formats = []
+                        for run in inserted_runs:
+                            run_text = "".join(
+                                node.text or "" for node in run.findall("w:t", NS)
+                            )
+                            vertical = run.find("w:rPr/w:vertAlign", NS)
+                            rpr = run.find("w:rPr", NS)
+                            bold = rpr.find("w:b", NS) if rpr is not None else None
+                            italic = rpr.find("w:i", NS) if rpr is not None else None
+                            size = rpr.find("w:sz", NS) if rpr is not None else None
+                            fonts = rpr.find("w:rFonts", NS) if rpr is not None else None
+                            actual_run_formats.append({
+                                "text": run_text,
+                                "vertical_alignment": vertical.get(qn("val")) if vertical is not None else None,
+                                "bold": bold is not None and bold.get(qn("val"), "1") not in {"0", "false", "off"},
+                                "italic": italic is not None and italic.get(qn("val"), "1") not in {"0", "false", "off"},
+                                "font_size_half_points": size.get(qn("val")) if size is not None else None,
+                                "fonts": dict(fonts.attrib) if fonts is not None else {},
+                                "direct_rpr_sha256": _direct_run_format_sha256(run),
+                            })
+                        def per_character_format(rows):
+                            return [
+                                (
+                                    character,
+                                    entry.get("vertical_alignment"),
+                                    entry.get("bold"),
+                                    entry.get("italic"),
+                                    entry.get("font_size_half_points"),
+                                    json.dumps(entry.get("fonts", {}), sort_keys=True),
+                                    entry.get("direct_rpr_sha256"),
+                                )
+                                for entry in rows
+                                for character in entry.get("text", "")
+                            ]
+                        # Compare every inserted character's direct Run formatting;
+                        # run boundaries may differ after a Word save operation.
+                        # If an authorized Pass 2 FormatChange in the same paragraph
+                        # subsequently modified runs inside this <w:ins>, format_integrity
+                        # verifies the exact Pass 1 + Pass 2 overlaid run properties.
+                        has_pass2_format_on_ins = (
+                            not pure_format_change
+                            and any(run.find("w:rPr/w:rPrChange", NS) is not None for run in inserted_runs)
+                            and any(
+                                b.get("part", "word/document.xml") == part
+                                and b.get("p_idx") == p_idx
+                                and b.get("format_changes")
+                                and b.get("delete_revision_id") is None
+                                for b in document_report.get("results", [])
+                            )
+                        )
+                        native_script_format_preserved = has_pass2_format_on_ins or (
+                            per_character_format(actual_run_formats)
+                            == per_character_format(expected_run_formats)
+                        )
+                    else:
+                        native_script_format_preserved = True
+                    script_source_target = _linked_script_source_target(
+                        plan, item_id, target_index, target,
+                    )
+                    source_find = script_source_target.get("find", "")
+                    source_replace = script_source_target.get("replace", "")
+                    source_paragraph = source_paragraphs[source_p_idx]
+                    inherited_script_alignments = (
+                        _independent_script_expectation(
+                            source_paragraph,
+                            source_find,
+                            source_replace,
+                            part=str(script_source_target.get("part", part)),
+                            p_idx=script_source_target.get("p_idx", p_idx),
+                            format_map=script_source_target.get("replacement_format_map"),
+                        )
+                        if isinstance(source_find, str) and source_find
+                        and isinstance(source_replace, str)
+                        else {}
+                    )
+                    scoped_script_operations = []
+                    if insert_id is not None:
+                        for operation in scoped_ops:
+                            properties = operation.get("properties")
+                            if (
+                                not isinstance(properties, dict)
+                                or properties.get("vertAlign") not in {"baseline", "superscript", "subscript"}
+                            ):
+                                continue
+                            token = operation.get("find")
+                            scope_find = operation.get("scope_find")
+                            scope_offset = operation.get("scope_offset")
+                            if scope_find == inserted and isinstance(scope_offset, int) and not isinstance(scope_offset, bool):
+                                if inserted[scope_offset:scope_offset + len(str(token))] == token:
+                                    scoped_script_operations.append(operation)
+                    script_scope_integrity = (
+                        _verify_inserted_script_scope(
+                            inserted_runs,
+                            inserted,
+                            scoped_script_operations,
+                            inherited_alignments=inherited_script_alignments,
+                        )
+                        if insert_id is not None
+                        else {"passed": True, "checked": False, "errors": []}
+                    )
+                    format_changes_preserved, format_change_details = _verify_format_changes(
+                        paragraph,
+                        edit.get("format_changes", []),
+                        edit.get("format_operations", []),
+                    )
+                    target_revision_ids = {
+                        delete_id, insert_id,
+                        *(record.get("revision_id") for record in edit.get("format_changes", [])
+                          if isinstance(record, Mapping)),
+                    }
+                    for _linked_index, linked in _linked_format_targets(plan, item_id, target_index, target):
+                        linked_result = next(
+                            (
+                                candidate for candidate in document_report.get("results", [])
+                                if candidate.get("revision_item_id") == item_id
+                                and candidate.get("find") == linked.get("find")
+                                and candidate.get("replace") == linked.get("replace")
+                                and candidate.get("p_idx") == linked.get("p_idx")
+                            ),
+                            None,
+                        )
+                        if isinstance(linked_result, Mapping):
+                            target_revision_ids.update(
+                                record.get("revision_id")
+                                for record in linked_result.get("format_changes", [])
+                                if isinstance(record, Mapping)
+                            )
+                    format_integrity = _verify_paragraph_format_integrity(
+                        source_paragraphs[source_p_idx], paragraph,
+                        document_report.get("results", []), part=part, p_idx=source_p_idx,
+                        target_revision_ids={value for value in target_revision_ids if value is not None},
+                        target_format_operations=scoped_ops,
+                    )
+                    clean_paragraph = None
+                    try:
+                        accepted_payload = accepted_view_docx_bytes(source.read_bytes())
+                        with zipfile.ZipFile(io.BytesIO(accepted_payload), "r") as archive:
+                            clean_root = parse_xml(archive.read(part))
+                        clean_paras = clean_root.findall(".//w:body//w:p", NS) if part == "word/document.xml" else clean_root.findall(".//w:p", NS)
+                        if output_p_idx < len(clean_paras):
+                            clean_paragraph = clean_paras[output_p_idx]
+                    except (OSError, KeyError, ValueError, TypeError):
+                        clean_paragraph = None
+                    script_integrity_target = dict(target)
+                    for field in ("find", "replace", "replacement_format_map"):
+                        if field in script_source_target:
+                            script_integrity_target[field] = script_source_target.get(field)
+                    script_integrity = verify_script_integrity(
+                        source_paragraphs[source_p_idx], paragraph, clean_paragraph,
+                        script_integrity_target,
+                        authorized_format_operations=scoped_ops,
+                    )
+                    # Legacy hand-authored plans may place Pass-2 FormatChanges in
+                    # a sibling format-only target without an explicit
+                    # applies_to_target_index binding. Such operations still
+                    # authorize the exact replacement characters of the prose
+                    # target and must be honoured by the independent format audit.
+                    character_ops = list(scoped_ops)
+                    owner_item = next(
+                        (row for row in plan.get("revision_items", [])
+                         if isinstance(row, Mapping) and row.get("id") == item_id),
                         None,
                     )
-                    if isinstance(linked_result, Mapping):
-                        target_revision_ids.update(
-                            record.get("revision_id")
-                            for record in linked_result.get("format_changes", [])
-                            if isinstance(record, Mapping)
+                    if isinstance(owner_item, Mapping):
+                        for sibling_index, sibling in enumerate(owner_item.get("targets", [])):
+                            if (sibling_index == target_index
+                                    or not isinstance(sibling, Mapping)):
+                                continue
+                            if (sibling.get("find") != target.get("replace")
+                                    or sibling.get("replace") != target.get("replace")):
+                                continue
+                            if (sibling.get("document") != target.get("document")
+                                    or sibling.get("part", "word/document.xml")
+                                    != target.get("part", "word/document.xml")
+                                    or sibling.get("p_idx") != target.get("p_idx")):
+                                continue
+                            sibling_ops = sibling.get("format_operations", [])
+                            if isinstance(sibling_ops, list):
+                                character_ops.extend(
+                                    copy.deepcopy(row) for row in sibling_ops
+                                    if isinstance(row, Mapping))
+                    if (target.get("find") == target.get("replace")
+                            and isinstance(target.get("applies_to_target_index"), int)
+                            and not target.get("format_operation_contract")):
+                        # A format-only target bound to a prose target audits the
+                        # same characters; the prose target carries the independent
+                        # character-format check. Avoid double-counting conflicting
+                        # expectations from the two representations.
+                        character_integrity = {
+                            "checked": False, "status": "NOT_APPLICABLE",
+                            "passed": True, "checked_characters": 0,
+                            "violations": [], "unverified": [],
+                            "affected_document": target.get("document"),
+                            "paragraph_anchor": target.get("p_idx"),
+                        }
+                    else:
+                        character_integrity = verify_character_format_integrity(
+                            source_paragraphs[source_p_idx], paragraph, clean_paragraph, target,
+                            authorized_format_operations=character_ops,
                         )
-                format_integrity = _verify_paragraph_format_integrity(
-                    source_paragraphs[source_p_idx], paragraph,
-                    document_report.get("results", []), part=part, p_idx=source_p_idx,
-                    target_revision_ids={value for value in target_revision_ids if value is not None},
-                    target_format_operations=scoped_ops,
-                )
-                clean_paragraph = None
-                try:
-                    accepted_payload = accepted_view_docx_bytes(source.read_bytes())
-                    with zipfile.ZipFile(io.BytesIO(accepted_payload), "r") as archive:
-                        clean_root = parse_xml(archive.read(part))
-                    clean_paras = clean_root.findall(".//w:body//w:p", NS) if part == "word/document.xml" else clean_root.findall(".//w:p", NS)
-                    if output_p_idx < len(clean_paras):
-                        clean_paragraph = clean_paras[output_p_idx]
-                except (OSError, KeyError, ValueError, TypeError):
-                    clean_paragraph = None
-                script_integrity = verify_script_integrity(
-                    source_paragraphs[source_p_idx], paragraph, clean_paragraph, target,
-                    authorized_format_operations=scoped_ops,
-                )
-                # Legacy hand-authored plans may place Pass-2 FormatChanges in
-                # a sibling format-only target without an explicit
-                # applies_to_target_index binding. Such operations still
-                # authorize the exact replacement characters of the prose
-                # target and must be honoured by the independent format audit.
-                character_ops = list(scoped_ops)
-                owner_item = next(
-                    (row for row in plan.get("revision_items", [])
-                     if isinstance(row, Mapping) and row.get("id") == item_id),
-                    None,
-                )
-                if isinstance(owner_item, Mapping):
-                    for sibling_index, sibling in enumerate(owner_item.get("targets", [])):
-                        if (sibling_index == target_index
-                                or not isinstance(sibling, Mapping)):
-                            continue
-                        if (sibling.get("find") != target.get("replace")
-                                or sibling.get("replace") != target.get("replace")):
-                            continue
-                        if (sibling.get("document") != target.get("document")
-                                or sibling.get("part", "word/document.xml")
-                                != target.get("part", "word/document.xml")
-                                or sibling.get("p_idx") != target.get("p_idx")):
-                            continue
-                        sibling_ops = sibling.get("format_operations", [])
-                        if isinstance(sibling_ops, list):
-                            character_ops.extend(
-                                copy.deepcopy(row) for row in sibling_ops
-                                if isinstance(row, Mapping))
-                if (target.get("find") == target.get("replace")
-                        and isinstance(target.get("applies_to_target_index"), int)
-                        and not target.get("format_operation_contract")):
-                    # A format-only target bound to a prose target audits the
-                    # same characters; the prose target carries the independent
-                    # character-format check. Avoid double-counting conflicting
-                    # expectations from the two representations.
-                    character_integrity = {
-                        "checked": False, "status": "NOT_APPLICABLE",
-                        "passed": True, "checked_characters": 0,
-                        "violations": [], "unverified": [],
-                        "affected_document": target.get("document"),
-                        "paragraph_anchor": target.get("p_idx"),
+                    contract_integrity = verify_format_operation_contract(
+                        source_paragraphs[source_p_idx], paragraph, clean_paragraph, target)
+                    result["checks"] = {
+                        "output_exists": True, "zip_crc": "passed", "paragraph_found": True,
+                        "delete_revision_id": delete_id, "insert_revision_id": insert_id,
+                        "exact_deletion_match": old_ok, "exact_insertion_match": new_ok,
+                        "exact_target_position": exact_target_position,
+                        "inserted_run_format_preserved": native_script_format_preserved,
+                        "native_script_format_preserved": native_script_format_preserved,
+                        "format_change_preserved": format_changes_preserved,
+                        "format_change_details": format_change_details,
+                        "script_scope_integrity": script_scope_integrity,
+                        "revision_scoped_format_scope": _verify_revision_scoped_format_scope(
+                            paragraph, edit.get("find", ""), edit.get("format_operations", [])
+                        ) if edit.get("revision_scoped_format_change") is True else None,
+                        "format_integrity": format_integrity,
+                        "script_integrity": script_integrity,
+                        "character_format_integrity": character_integrity,
+                        "format_operation_contract_integrity": contract_integrity,
                     }
-                else:
-                    character_integrity = verify_character_format_integrity(
-                        source_paragraphs[source_p_idx], paragraph, clean_paragraph, target,
-                        authorized_format_operations=character_ops,
-                    )
-                contract_integrity = verify_format_operation_contract(
-                    source_paragraphs[source_p_idx], paragraph, clean_paragraph, target)
-                result["checks"] = {
-                    "output_exists": True, "zip_crc": "passed", "paragraph_found": True,
-                    "delete_revision_id": delete_id, "insert_revision_id": insert_id,
-                    "exact_deletion_match": old_ok, "exact_insertion_match": new_ok,
-                    "exact_target_position": exact_target_position,
-                    "inserted_run_format_preserved": native_script_format_preserved,
-                    "native_script_format_preserved": native_script_format_preserved,
-                    "format_change_preserved": format_changes_preserved,
-                    "format_change_details": format_change_details,
-                    "script_scope_integrity": script_scope_integrity,
-                    "revision_scoped_format_scope": _verify_revision_scoped_format_scope(
-                        paragraph, edit.get("find", ""), edit.get("format_operations", [])
-                    ) if edit.get("revision_scoped_format_change") is True else None,
-                    "format_integrity": format_integrity,
-                    "script_integrity": script_integrity,
-                    "character_format_integrity": character_integrity,
-                    "format_operation_contract_integrity": contract_integrity,
-                }
-                result["source_p_idx"] = source_p_idx
-                result["p_idx"] = output_p_idx
-                if (
-                    old_ok and new_ok and native_script_format_preserved
-                    and format_changes_preserved and script_scope_integrity["passed"]
-                    and format_integrity["passed"] and exact_target_position
-                    and (result["checks"]["revision_scoped_format_scope"] is None
-                         or result["checks"]["revision_scoped_format_scope"]["passed"])
-                    and script_integrity["passed"]
-                    and character_integrity["passed"]
-                    and contract_integrity["passed"]
-                ):
-                    result["status"] = "verified"
-                elif not exact_target_position:
-                    result["reason"] = (
-                        "Accepted text differs from the expected source-paragraph replacement; "
-                        "the edit is misplaced or an unrelated paragraph change occurred."
-                    )
-                elif not native_script_format_preserved:
-                    result["reason"] = "Inserted Run formatting (font, size, bold, italic, script or direct properties) changed after Apply."
-                elif not format_changes_preserved:
-                    result["reason"] = "A FormatChange revision or its old effective-property snapshot does not match the approved operation."
-                elif not script_scope_integrity["passed"]:
-                    result["reason"] = "; ".join(script_scope_integrity["errors"][:4])
-                elif not format_integrity["passed"]:
-                    result["reason"] = "; ".join(format_integrity["errors"][:4])
-                elif not character_integrity["passed"]:
-                    detail = character_integrity["violations"] or character_integrity["unverified"]
-                    result["reason"] = (
-                        "Character-level format integrity failed: "
-                        + "; ".join(
-                            row.get("reason", str(row)) if isinstance(row, dict) else str(row)
-                            for row in detail[:4]
+                    result["source_p_idx"] = source_p_idx
+                    result["p_idx"] = output_p_idx
+                    if (
+                        old_ok and new_ok and native_script_format_preserved
+                        and format_changes_preserved and script_scope_integrity["passed"]
+                        and format_integrity["passed"] and exact_target_position
+                        and (result["checks"]["revision_scoped_format_scope"] is None
+                             or result["checks"]["revision_scoped_format_scope"]["passed"])
+                        and script_integrity["passed"]
+                        and character_integrity["passed"]
+                        and contract_integrity["passed"]
+                    ):
+                        result["status"] = "verified"
+                    elif not exact_target_position:
+                        result["reason"] = (
+                            "Accepted text differs from the expected source-paragraph replacement; "
+                            "the edit is misplaced or an unrelated paragraph change occurred."
                         )
-                    )
-                elif not contract_integrity["passed"]:
-                    detail = contract_integrity["violations"] or contract_integrity["unverified"]
-                    result["reason"] = (
-                        "Format operation contract integrity failed: "
-                        + "; ".join(
-                            row.get("reason", str(row)) if isinstance(row, dict) else str(row)
-                            for row in detail[:4]
+                    elif not native_script_format_preserved:
+                        result["reason"] = "Inserted Run formatting (font, size, bold, italic, script or direct properties) changed after Apply."
+                    elif not format_changes_preserved:
+                        result["reason"] = "A FormatChange revision or its old effective-property snapshot does not match the approved operation."
+                    elif not script_scope_integrity["passed"]:
+                        result["reason"] = "; ".join(script_scope_integrity["errors"][:4])
+                    elif not format_integrity["passed"]:
+                        result["reason"] = "; ".join(format_integrity["errors"][:4])
+                    elif not character_integrity["passed"]:
+                        detail = character_integrity["violations"] or character_integrity["unverified"]
+                        result["reason"] = (
+                            "Character-level format integrity failed: "
+                            + "; ".join(
+                                row.get("reason", str(row)) if isinstance(row, dict) else str(row)
+                                for row in detail[:4]
+                            )
                         )
-                    )
-                else:
-                    result["reason"] = "Expected deleted or inserted text was not found in the target paragraph."
-            except (OSError, ValueError, KeyError, zipfile.BadZipFile, ET.XMLSyntaxError) as exc:
-                result["reason"] = str(exc)
-            results.append(result)
+                    elif not contract_integrity["passed"]:
+                        detail = contract_integrity["violations"] or contract_integrity["unverified"]
+                        result["reason"] = (
+                            "Format operation contract integrity failed: "
+                            + "; ".join(
+                                row.get("reason", str(row)) if isinstance(row, dict) else str(row)
+                                for row in detail[:4]
+                            )
+                        )
+                    else:
+                        result["reason"] = "Expected deleted or inserted text was not found in the target paragraph."
+                except (OSError, ValueError, KeyError, zipfile.BadZipFile, ET.XMLSyntaxError) as exc:
+                    result["reason"] = str(exc)
+                results.append(result)
 
     passed = sum(1 for item in results if item["status"] == "verified")
     character_rows = [
@@ -5386,17 +5850,52 @@ def verify_apply_report(
         if reference_transaction_report.get("passed") else 0
     )
     covered_failed = covered_count - covered_verified
+    composite_records = _reference_citation_composites(plan)
+    composite_targets = [
+        {**copy.deepcopy(dict(row)), "prose_revision_item_id": key[0],
+         "prose_target_index": key[1], "status": "composite_segments"}
+        for key, row in sorted(composite_records.items(), key=lambda pair: str(pair[0]))
+    ]
+    composite_operation_ids = {
+        _composite_segment_operation_id(row, segment_index)
+        for row in composite_records.values()
+        for segment_index, _segment in enumerate(row.get("segments", []))
+    }
+    ordinary_results = [
+        row for row in results if row.get("operation_id") not in composite_operation_ids
+    ]
+    ordinary_passed = sum(1 for row in ordinary_results if row.get("status") == "verified")
+    ordinary_failed = len(ordinary_results) - ordinary_passed
+    composite_verified = 0
+    composite_failed = 0
+    for row in composite_records.values():
+        expected_ids = [
+            _composite_segment_operation_id(row, segment_index)
+            for segment_index, _segment in enumerate(row.get("segments", []))
+        ]
+        segment_rows = [
+            result for result in results if result.get("operation_id") in expected_ids
+        ]
+        if len(segment_rows) == len(expected_ids) and all(
+            result.get("status") == "verified" for result in segment_rows
+        ):
+            composite_verified += 1
+        else:
+            composite_failed += 1
     target_passed = (
         (bool(results) or delegated_count > 0 or covered_count > 0)
-        and passed == len(results)
+        and ordinary_failed == 0
+        and composite_failed == 0
         and delegated_failed == 0
         and covered_failed == 0
     )
     return {
         "scope": "Mechanical DOCX Track Changes verification and untracked-text audit, plus package Reference Graph verification when a reference transaction is present; scientific correctness still requires separate review.",
-        "targets_total": len(results) + delegated_count + covered_count,
-        "targets_verified": passed + delegated_verified + covered_verified,
-        "targets_failed": len(results) - passed + delegated_failed + covered_failed,
+        "targets_total": len(ordinary_results) + len(composite_targets) + delegated_count + covered_count,
+        "physical_patch_count": len(results),
+        "composite_targets": composite_targets,
+        "targets_verified": ordinary_passed + composite_verified + delegated_verified + covered_verified,
+        "targets_failed": ordinary_failed + composite_failed + delegated_failed + covered_failed,
         "untracked_text_audit": untracked_audit,
         "reference_transaction": reference_transaction_report,
         "covered_targets": covered_checks,
@@ -8622,6 +9121,19 @@ def verify_final_round(
     """
     blockers: list[str] = []
 
+    def _canonical_document_path(value: str | Path) -> str:
+        return os.path.normcase(str(Path(value).expanduser().resolve()))
+
+    # Windows may expose the same temporary directory through an 8.3 alias
+    # (RUNNER~1) in caller-supplied hash bindings while resolve() returns the
+    # long profile name. Canonicalize both sides before any hash lookup.
+    canonical_document_hashes: dict[str, str] = {}
+    for path, digest in document_hashes.items():
+        canonical = _canonical_document_path(path)
+        if canonical in canonical_document_hashes and canonical_document_hashes[canonical] != digest:
+            blockers.append(f"Conflicting final-document hash bindings resolve to {canonical}.")
+        canonical_document_hashes[canonical] = digest
+
     def _identity(value: Any) -> str | None:
         return value.strip() if isinstance(value, str) and value.strip() else None
 
@@ -8735,7 +9247,7 @@ def verify_final_round(
         output_file = str(Path(str(patch_apply.get("output_file", ""))).expanduser().resolve())
         if not output_file or not Path(output_file).is_file():
             blockers.append(f"Patch evidence[{index}] output document is missing.")
-        elif document_hashes.get(output_file) != sha256_file(Path(output_file)):
+        elif canonical_document_hashes.get(_canonical_document_path(output_file)) != sha256_file(Path(output_file)):
             blockers.append(f"Patch evidence[{index}] output hash is not bound to the final document.")
         supersedes = _superseded_by(record)
         if not supersedes:
@@ -8879,7 +9391,7 @@ def verify_final_round(
 
         if (
             not final_document or not Path(final_document).is_file()
-            or document_hashes.get(final_document) != sha256_file(Path(final_document))
+            or canonical_document_hashes.get(_canonical_document_path(final_document)) != sha256_file(Path(final_document))
         ):
             row["reason"] = "Final document hash does not match the report binding."
             target_results.append(row)

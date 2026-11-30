@@ -190,8 +190,8 @@ class PatchOperation:
             and self.author_decision_ref is None
         ):
             raise RevisionModelError(
-                "PatchOperation requires exact source_comment_ids, instruction_requirement_ids, "
-                "or a hash-bound author_decision_ref."
+                "PatchOperation requires source_comment_ids or a hash-bound author_decision_ref, "
+                "or exact instruction_requirement_ids."
             )
         if any(not isinstance(item, str) or not item.strip() for item in self.source_comment_ids):
             raise RevisionModelError("source_comment_ids must contain non-empty comment IDs.")

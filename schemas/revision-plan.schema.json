@@ -382,6 +382,143 @@
                     "additionalProperties": false
                   }
                 },
+                "reference_citation_composite":                 {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "citation_operation_id",
+                    "prose_revision_item_id",
+                    "prose_target_index",
+                    "document",
+                    "part",
+                    "source_p_idx",
+                    "source_offset",
+                    "source_docx_sha256",
+                    "exact_source_find",
+                    "exact_source_replace",
+                    "citation_find",
+                    "citation_replace",
+                    "citation_relative_offset",
+                    "segments"
+                  ],
+                  "properties": {
+                    "citation_operation_id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "prose_revision_item_id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "prose_target_index": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "document": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "part": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "source_p_idx": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "source_offset": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "source_docx_sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "exact_source_find": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "exact_source_replace": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "citation_find": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "citation_replace": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "citation_relative_offset": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "segments": {
+                      "type": "array",
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "role",
+                          "find",
+                          "replace",
+                          "source_offset_start",
+                          "replacement_format_map"
+                        ],
+                        "properties": {
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "before_citation",
+                              "after_citation"
+                            ]
+                          },
+                          "find": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "replace": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "source_offset_start": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "replacement_format_map": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "replacement_start",
+                                "replacement_end",
+                                "source_offset"
+                              ],
+                              "properties": {
+                                "replacement_start": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "replacement_end": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
+                                "source_offset": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
                 "replacement_format_map": {
                   "type": "array",
                   "minItems": 1,

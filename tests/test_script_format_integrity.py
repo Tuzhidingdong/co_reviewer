@@ -554,5 +554,177 @@ class ScriptFormatIntegrityTests(unittest.TestCase):
         self.assertEqual(self._inserted_script_offsets(), {new.index("H2O") + 1: "subscript"})
 
 
+    def test_explicit_script_operation_preserves_adjacent_mapped_source_run_script(self):
+        source_para = _paragraph([("O2", "subscript")])
+        output_para = _paragraph([("O2", "subscript")])
+        target = {
+            "find": "O2",
+            "replace": "O2",
+            "document": "Manuscript",
+            "p_idx": 0,
+            "replacement_format_map": [{
+                "replacement_start": 0,
+                "replacement_end": 2,
+                "source_offset": 0,
+            }],
+        }
+        # The explicit operation authorizes only the '2'. The mapped source
+        # Run independently authorizes the adjacent 'O' as subscript.
+        operations = [{
+            "find": "2",
+            "scope_find": "O2",
+            "scope_offset": 1,
+            "properties": {"vertAlign": "subscript"},
+        }]
+        report = cli.verify_script_integrity(
+            source_para, output_para, output_para, target,
+            authorized_format_operations=operations,
+        )
+        self.assertTrue(report["passed"], report)
+        self.assertEqual(
+            {row["offset"]: row["vertAlign"] for row in report["source_script_tokens"]},
+            {0: "subscript", 1: "subscript"},
+        )
+
+        # The mapped neighbour is not merely ignored: losing its source-Run
+        # alignment must still fail the independent script audit.
+        tampered = _paragraph([("O", None), ("2", "subscript")])
+        failed = cli.verify_script_integrity(
+            source_para, tampered, tampered, target,
+            authorized_format_operations=operations,
+        )
+        self.assertFalse(failed["passed"], failed)
+        self.assertTrue(any(row["offset"] == 0 for row in failed["lost_tokens"]))
+
+    def test_inserted_script_scope_combines_mapped_and_explicit_authorizations(self):
+        inserted_para = _paragraph([("O2", "subscript")])
+        operations = [{
+            "find": "2",
+            "scope_find": "O2",
+            "scope_offset": 1,
+            "properties": {"vertAlign": "subscript"},
+        }]
+        report = cli._verify_inserted_script_scope(
+            inserted_para.findall("w:r", NS),
+            "O2",
+            operations,
+            inherited_alignments={0: "subscript", 1: "subscript"},
+        )
+        self.assertTrue(report["passed"], report)
+        self.assertEqual(report["inherited_script_characters"], 2)
+        self.assertEqual(report["explicit_script_characters"], 1)
+
+        # An unrelated extra script character remains unauthorized and fails.
+        overformatted = _paragraph([("O2", "subscript"), ("X", "superscript")])
+        rejected = cli._verify_inserted_script_scope(
+            overformatted.findall("w:r", NS),
+            "O2X",
+            operations,
+            inherited_alignments={0: "subscript", 1: "subscript"},
+        )
+        self.assertFalse(rejected["passed"], rejected)
+        self.assertTrue(any("Unrequested superscript" in error for error in rejected["errors"]))
+
+    def test_format_only_target_resolves_its_bound_prose_source_for_script_map(self):
+        prose_target = {
+            "find": "Original O2 sentence",
+            "replace": "Updated O2 sentence",
+            "document": "Manuscript",
+            "part": "word/document.xml",
+            "p_idx": 4,
+            "replacement_format_map": [{
+                "replacement_start": 0,
+                "replacement_end": len("Updated O2 sentence"),
+                "source_offset": 0,
+            }],
+        }
+        format_target = {
+            "find": "Updated O2 sentence",
+            "replace": "Updated O2 sentence",
+            "document": "Manuscript",
+            "part": "word/document.xml",
+            "p_idx": 4,
+            "applies_to_target_index": 0,
+        }
+        plan = {"revision_items": [{
+            "id": "REV-LINKED-SCRIPT",
+            "targets": [prose_target, format_target],
+        }]}
+        resolved = cli._linked_script_source_target(
+            plan, "REV-LINKED-SCRIPT", 1, format_target,
+        )
+        self.assertIs(resolved, prose_target)
+        self.assertEqual(resolved["find"], "Original O2 sentence")
+        self.assertEqual(resolved["replacement_format_map"], prose_target["replacement_format_map"])
+
+
+
+    def test_format_only_target_borrows_bound_prose_replacement_map(self):
+        source_para = _paragraph([("Alpha ", None), ("O2", "subscript"), (" beta", None)])
+        output_para = _paragraph([("Gamma ", None), ("O2", "subscript"), (" beta", None)])
+        prose_target = {
+            "find": "Alpha O2 beta",
+            "replace": "Gamma O2 beta",
+            "document": "Manuscript",
+            "part": "word/document.xml",
+            "p_idx": 0,
+            "replacement_format_map": [
+                {"replacement_start": 0, "replacement_end": 6, "source_offset": 0},
+                {"replacement_start": 6, "replacement_end": 8, "source_offset": 6},
+                {"replacement_start": 8, "replacement_end": 13, "source_offset": 8},
+            ],
+        }
+        format_target = {
+            "find": "Gamma O2 beta",
+            "replace": "Gamma O2 beta",
+            "document": "Manuscript",
+            "part": "word/document.xml",
+            "p_idx": 0,
+            "applies_to_target_index": 0,
+        }
+        plan = {"revision_items": [{
+            "id": "REV-FORMAT-ONLY-SCRIPT",
+            "targets": [prose_target, format_target],
+        }]}
+        source_target = cli._linked_script_source_target(
+            plan, "REV-FORMAT-ONLY-SCRIPT", 1, format_target,
+        )
+        script_target = dict(format_target)
+        for field in ("find", "replace", "replacement_format_map"):
+            script_target[field] = source_target.get(field)
+        report = cli.verify_script_integrity(
+            source_para, output_para, output_para, script_target,
+            authorized_format_operations=[],
+        )
+        self.assertTrue(report["passed"], report)
+        self.assertEqual(
+            {row["offset"]: row["vertAlign"] for row in report["source_script_tokens"]},
+            {6: "subscript", 7: "subscript"},
+        )
+
+    def test_character_format_gate_delegates_superscript_and_subscript_to_script_gate(self):
+        source_para = _paragraph([("O2", None)])
+        marked_para = _paragraph([("O2", "subscript")])
+        target = {
+            "find": "O2",
+            "replace": "O2",
+            "document": "Manuscript",
+            "p_idx": 0,
+        }
+        character_report = cli.verify_character_format_integrity(
+            source_para, marked_para, marked_para, target,
+            authorized_format_operations=[],
+        )
+        self.assertTrue(character_report["passed"], character_report)
+        script_report = cli.verify_script_integrity(
+            source_para, marked_para, marked_para, target,
+            authorized_format_operations=[],
+        )
+        self.assertFalse(script_report["passed"], script_report)
+        self.assertTrue(script_report["unexpected_script_tokens"], script_report)
+        self.assertIn("unexpected subscript", script_report["failure_reason"])
+
+
+
 if __name__ == "__main__":
     unittest.main()
