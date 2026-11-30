@@ -1874,13 +1874,15 @@ class ReferenceTransactionTests(unittest.TestCase):
         find = find or "The old claim [35] needs review."
         replace = replace or "The new claim [37] takes review."
         format_map = format_map if format_map is not None else [
-            # This map must cover the complete replacement text for validation.
-            # Its boundaries follow the source paragraph's actual Runs:
-            # [0,19) plain (including the citation surface), [19,24) italic
-            # "takes", and [24,end) plain. The Reference Transaction remains
-            # the sole physical writer of the citation token; composite
-            # projection removes that token from the prose patch segments.
-            {"replacement_start": 0, "replacement_end": 19, "source_offset": 0},
+            # Cover the complete replacement and split at both citation edges,
+            # because composite projection requires each prose slice to align
+            # with whole map segments. The first three spans all inherit the
+            # same plain source Run [0,19); the citation span is retained only
+            # for complete-map coverage and is removed from the prose patches.
+            # The Reference Transaction remains the sole physical citation writer.
+            {"replacement_start": 0, "replacement_end": 14, "source_offset": 0},
+            {"replacement_start": 14, "replacement_end": 18, "source_offset": 14},
+            {"replacement_start": 18, "replacement_end": 19, "source_offset": 18},
             {"replacement_start": 19, "replacement_end": 24, "source_offset": 19},
             {"replacement_start": 24, "replacement_end": len(replace), "source_offset": 24},
         ]
