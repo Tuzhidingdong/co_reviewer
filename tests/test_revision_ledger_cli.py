@@ -53,6 +53,12 @@ class RevisionLedgerCliIntegrationTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
+    def test_default_track_changes_author_is_wang_chunli(self):
+        args = cli.build_parser().parse_args(["apply", "--plan", "revision_plan.json"])
+        self.assertEqual(args.author, "Wang Chunli")
+        batch_runner = (ROOT / "scripts" / "Invoke-CoReviewerBatch.ps1").read_text(encoding="utf-8")
+        self.assertIn('[string]$Author = "Wang Chunli"', batch_runner)
+
     def test_batch_directory_argument_rejects_symlinked_final_and_parent_paths(self):
         real_batch = self.root / "real-batch"
         real_batch.mkdir()

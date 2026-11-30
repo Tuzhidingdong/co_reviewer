@@ -34,6 +34,13 @@ Native Word comment rule: selected text comes only from matching comment range m
 Delegation and token rule: deterministic parsing, inventory, schema checks and mechanical revision are handled by CLI scripts. Keep the Supervisor context to bounded summaries and cited excerpts. Use cached hashes and avoid repeat parsing. A Worker is optional, not automatic; obey explicit model inspection and user authorization before every worker start.
 ## Mandatory production editing path and formatting safeguards
 
+### Track Changes author identity
+
+- The default native Word Track Changes author is exactly `Wang Chunli`.
+- Use the repository's default in `Invoke-CoReviewerBatch.ps1` and `co_reviewer_cli.py apply`; do not pass an alternate `--author` / `-Author` value in routine runs.
+- Never use the machine label `Co_Reviewer Authorized Agent` or `Co_Reviewer` as the revision author unless the user explicitly requests that identity for a specific run.
+- Preserve the independent native `w:ins`, `w:del` and `w:rPrChange` revision metadata; changing the author label must not flatten or remove formatting revisions.
+
 - All Manuscript/SI Marked edits MUST use the repository's approved revision-plan/Patch lifecycle and the official CLI Apply/Verify path. Do not create or invoke task-local apply_adapter.py, robust_replace, direct OOXML mutation, format_pass.py, verify_normalized.py, or any other substitute writer/verifier for a production deliverable.
 - When a prose target and a Reference Transaction both touch one graph-linked citation, ensure exactly one physical Track Changes writer owns the citation token. Prefer an exact graph-bound delegation or the citation-excluded contiguous prefix/suffix path. A mapped-only mixed-format replacement may fall back to two disjoint composite prose segments only when both `replacement_format_map` projections are exact; the Reference Transaction alone writes the citation token. Do not project explicit FormatChanges or two-pass operations through a composite. Validate source hash, paragraph, citation operation ID, offsets and segment reconstruction; count one logical prose target but retain both physical operation IDs in Preflight/Apply/Verify evidence. Any overlap, incomplete map, missing side, duplicate owner or ambiguity fails closed.
 - A failed official preflight, authorization, Apply, Verify, or Final Gate is a hard stop. Preserve the failed plan and evidence, report the exact blocker, and request an engineering change to the repository implementation. Never bypass a fail-closed gate to finish a task.
