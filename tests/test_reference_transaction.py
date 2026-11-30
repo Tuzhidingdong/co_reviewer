@@ -1877,10 +1877,9 @@ class ReferenceTransactionTests(unittest.TestCase):
             # The citation number (replacement offsets 15–17) is owned solely
             # by the Reference Transaction. Map the citation-free fragments
             # onto their matching source Runs: plain, italic "takes", plain.
-            {"replacement_start": 0, "replacement_end": 15, "source_offset": 0},
-            {"replacement_start": 17, "replacement_end": 19, "source_offset": 17},
-            {"replacement_start": 19, "replacement_end": 24, "source_offset": 19},
-            {"replacement_start": 24, "replacement_end": len(replace), "source_offset": 24},
+            {"replacement_start": 0, "replacement_end": 14, "source_offset": 0},
+            {"replacement_start": 18, "replacement_end": 23, "source_offset": 19},
+            {"replacement_start": 23, "replacement_end": len(replace), "source_offset": 24},
         ]
         transaction_plan = compile_reference_transaction(case["spec"], case["graph"])
         ordinary = compile_revision_plan({
