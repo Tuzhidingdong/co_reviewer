@@ -3374,6 +3374,7 @@ def _validate_author_approval_record(plan: Mapping[str, Any]) -> list[str]:
         if item.get("status") in {"approved", "applied", "verified"}
     }
     covered: set[str] = set()
+    latest_fingerprints: dict[str, Any] = {}
     for index, event in enumerate(approval.get("approval_events", [])):
         if not isinstance(event, Mapping):
             errors.append(f"author_approval.approval_events[{index}] is malformed.")
@@ -3399,9 +3400,14 @@ def _validate_author_approval_record(plan: Mapping[str, Any]) -> list[str]:
             if item_id not in by_id:
                 errors.append(f"author_approval refers to missing item {item_id}.")
                 continue
-            if fingerprints.get(item_id) != by_id[item_id].get("approval_fingerprint"):
-                errors.append(f"author_approval scope changed for {item_id}.")
+            # Approval events are append-only. A later, explicit re-approval
+            # supersedes the earlier fingerprint for that item without
+            # rewriting or invalidating the historical event.
+            latest_fingerprints[item_id] = fingerprints.get(item_id)
             covered.add(item_id)
+    for item_id in approved_ids:
+        if latest_fingerprints.get(item_id) != by_id[item_id].get("approval_fingerprint"):
+            errors.append(f"author_approval scope changed for {item_id}.")
     if covered != approved_ids:
         errors.append("author_approval events do not cover exactly the currently approved plan items.")
     scope = {
@@ -9115,6 +9121,19 @@ def verify_final_round(
     """
     blockers: list[str] = []
 
+    def _canonical_document_path(value: str | Path) -> str:
+        return os.path.normcase(str(Path(value).expanduser().resolve()))
+
+    # Windows may expose the same temporary directory through an 8.3 alias
+    # (RUNNER~1) in caller-supplied hash bindings while resolve() returns the
+    # long profile name. Canonicalize both sides before any hash lookup.
+    canonical_document_hashes: dict[str, str] = {}
+    for path, digest in document_hashes.items():
+        canonical = _canonical_document_path(path)
+        if canonical in canonical_document_hashes and canonical_document_hashes[canonical] != digest:
+            blockers.append(f"Conflicting final-document hash bindings resolve to {canonical}.")
+        canonical_document_hashes[canonical] = digest
+
     def _identity(value: Any) -> str | None:
         return value.strip() if isinstance(value, str) and value.strip() else None
 
@@ -9228,7 +9247,7 @@ def verify_final_round(
         output_file = str(Path(str(patch_apply.get("output_file", ""))).expanduser().resolve())
         if not output_file or not Path(output_file).is_file():
             blockers.append(f"Patch evidence[{index}] output document is missing.")
-        elif document_hashes.get(output_file) != sha256_file(Path(output_file)):
+        elif canonical_document_hashes.get(_canonical_document_path(output_file)) != sha256_file(Path(output_file)):
             blockers.append(f"Patch evidence[{index}] output hash is not bound to the final document.")
         supersedes = _superseded_by(record)
         if not supersedes:
@@ -9372,7 +9391,7 @@ def verify_final_round(
 
         if (
             not final_document or not Path(final_document).is_file()
-            or document_hashes.get(final_document) != sha256_file(Path(final_document))
+            or canonical_document_hashes.get(_canonical_document_path(final_document)) != sha256_file(Path(final_document))
         ):
             row["reason"] = "Final document hash does not match the report binding."
             target_results.append(row)
