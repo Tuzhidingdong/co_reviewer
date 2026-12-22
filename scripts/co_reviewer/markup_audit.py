@@ -140,13 +140,13 @@ def _paragraph_records(part: str, root: ET.Element) -> list[dict[str, Any]]:
             if text_node.tag == _q("t"):
                 value = text_node.text or ""
             elif text_node.tag == _q("tab"):
-                value = "\\t"
+                value = "\t"
             elif text_node.tag in {_q("br"), _q("cr")}:
-                value = "\\n"
+                value = "\n"
             elif text_node.tag == _q("noBreakHyphen"):
-                value = "\\u2011"
+                value = "\u2011"
             else:
-                value = "\\u00ad"
+                value = "\u00ad"
             if not value:
                 continue
             props = _run_format(nearest_run)
