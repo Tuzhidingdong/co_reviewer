@@ -127,11 +127,24 @@ def _paragraph_records(part: str, root: ET._Element) -> list[dict[str, Any]]:
     for paragraph_index, paragraph in enumerate(root.xpath(".//w:p", namespaces=NS), 1):
         chunks: list[str] = []
         formats: list[dict[str, Any]] = []
-        for text_node in paragraph.xpath(".//w:t", namespaces=NS):
+        visible_nodes = paragraph.xpath(
+            ".//w:t | .//w:tab | .//w:br | .//w:cr | .//w:noBreakHyphen | .//w:softHyphen",
+            namespaces=NS,
+        )
+        for text_node in visible_nodes:
             nearest_p = _nearest_ancestor(text_node, _q("p"), paragraph)
             if nearest_p is not None or _is_deleted_text(text_node, paragraph):
                 continue
-            value = text_node.text or ""
+            if text_node.tag == _q("t"):
+                value = text_node.text or ""
+            elif text_node.tag == _q("tab"):
+                value = "\t"
+            elif text_node.tag in {_q("br"), _q("cr")}:
+                value = "\n"
+            elif text_node.tag == _q("noBreakHyphen"):
+                value = "\u2011"
+            else:
+                value = "\u00ad"
             if not value:
                 continue
             run = _nearest_ancestor(text_node, _q("r"), paragraph)
