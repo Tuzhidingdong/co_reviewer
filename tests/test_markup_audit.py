@@ -489,11 +489,20 @@ class MarkupAuditTests(unittest.TestCase):
         report = finalize_markup_audit(manifest, self.instruction, self.plan_file)
         self.assertTrue(report["gate_passed"], report)
         self.assertEqual(report["failed"], 0)
-        self.assertTrue(any(
-            row.get("observed_format") == expected_segments
+        observed_segments = [
+            row.get("observed_format")
             for item in report["candidates"]
             for row in item.get("observed_outputs", [])
-        ))
+        ]
+        self.assertTrue(any(
+            isinstance(segments, list)
+            and [(part.get("start"), part.get("end")) for part in segments]
+            == [(0, 2), (2, 3), (3, 4)]
+            and segments[0]["properties"].get("italic", False) is False
+            and segments[1]["properties"].get("italic", False) is True
+            and segments[2]["properties"].get("italic", False) is False
+            for segments in observed_segments
+        ), observed_segments)
 
         # Re-scan after changing only the middle Run's native italic property.
         make_docx_runs(self.clean, [[
