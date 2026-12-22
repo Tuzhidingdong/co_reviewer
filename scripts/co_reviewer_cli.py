@@ -2990,6 +2990,7 @@ def _preflight_check_operation_conflicts(
 def _preflight_reject_mapped_format_conflicts(
     plan: Mapping[str, Any], revision_item_id: str, target_index: int,
     target: Mapping[str, Any],
+    source_paragraph_cache: dict[tuple[str, str], tuple[ET.Element, ...]] | None = None,
 ) -> None:
     replacement, find = target.get("replace"), target.get("find")
     format_map = target.get("replacement_format_map")
@@ -3008,10 +3009,20 @@ def _preflight_reject_mapped_format_conflicts(
             f"target_index={target_index} replacement_format_map requires input_file and exact zero-based p_idx."
         )
     try:
-        with zipfile.ZipFile(Path(input_file).expanduser(), "r") as archive:
-            root = parse_xml(archive.read(part))
-        paragraphs = root.findall(".//w:body//w:p", NS) if part == "word/document.xml" else root.findall(".//w:p", NS)
-        paragraph = paragraphs[p_idx]
+        cache = source_paragraph_cache if source_paragraph_cache is not None else {}
+        cache_key = (str(Path(input_file).expanduser().resolve()), part)
+        if cache_key not in cache:
+            with zipfile.ZipFile(Path(input_file).expanduser(), "r") as archive:
+                root = parse_xml(archive.read(part))
+            paragraphs = (
+                root.findall(".//w:body//w:p", NS)
+                if part == "word/document.xml"
+                else root.findall(".//w:p", NS)
+            )
+            # Retain only the immutable sequence for this Preflight call. The
+            # paragraph nodes are consumed read-only by the format-map validator.
+            cache[cache_key] = tuple(paragraphs)
+        paragraph = cache[cache_key][p_idx]
         script_authorized = any(
             isinstance(operation.get("properties"), Mapping)
             and operation["properties"].get("vertAlign") in {"baseline", "superscript", "subscript"}
@@ -3072,6 +3083,22 @@ def _preflight_verify_prepared_formats(
         if not isinstance(marked_bytes, bytes):
             raise ValueError("Preflight prepared DOCX bytes are missing.")
         clean_bytes = accepted_view_docx_bytes(marked_bytes)
+        payloads = {
+            "source": source_bytes,
+            "marked": marked_bytes,
+            "clean": clean_bytes,
+        }
+        paragraph_cache: dict[tuple[str, str], tuple[ET.Element, ...]] = {}
+
+        def _paragraphs(kind: str, part_name: str) -> tuple[ET.Element, ...]:
+            cache_key = (kind, part_name)
+            if cache_key not in paragraph_cache:
+                with zipfile.ZipFile(io.BytesIO(payloads[kind]), "r") as archive:
+                    root = parse_xml(archive.read(part_name))
+                selector = ".//w:body//w:p" if part_name == "word/document.xml" else ".//w:p"
+                paragraph_cache[cache_key] = tuple(root.findall(selector, NS))
+            return paragraph_cache[cache_key]
+
         for edit_index, (edit, result) in enumerate(zip(edits, results)):
             if edit.get("action") == "insert_paragraph":
                 continue
@@ -3140,13 +3167,6 @@ def _preflight_verify_prepared_formats(
                 )
             target_index, physical = candidates[0]
             scoped_ops = _scoped_format_operations(plan, item_id, target_index, physical)
-            format_expected = bool(
-                physical.get("replacement_format_map")
-                or scoped_ops
-                or physical.get("format_operation_contract")
-            )
-            if not format_expected:
-                continue
             part = safe_part(str(edit.get("part", "word/document.xml")))
             # Source coordinates are bound to the original DOCX. Prepared
             # result coordinates point into the evolving output document and
@@ -3175,12 +3195,12 @@ def _preflight_verify_prepared_formats(
                         break
                     output_p_idx = shifted
             try:
-                parsed = []
-                for payload in (source_bytes, marked_bytes, clean_bytes):
-                    with zipfile.ZipFile(io.BytesIO(payload), "r") as archive:
-                        parsed.append(parse_xml(archive.read(part)))
-                selector = ".//w:body//w:p" if part == "word/document.xml" else ".//w:p"
-                para_sets = [root.findall(selector, NS) for root in parsed]
+                # Match Verify's source/Marked/Clean paragraph coordinates exactly,
+                # but parse each package part once per (kind, part) in this group.
+                para_sets = [
+                    _paragraphs(kind, part)
+                    for kind in ("source", "marked", "clean")
+                ]
                 if (
                     not isinstance(source_p_idx, int) or isinstance(source_p_idx, bool)
                     or source_p_idx < 0 or source_p_idx >= len(para_sets[0])
@@ -3196,15 +3216,60 @@ def _preflight_verify_prepared_formats(
                 clean_para = para_sets[2][output_p_idx]
             except (OSError, KeyError, IndexError, ValueError, zipfile.BadZipFile, ET.XMLSyntaxError) as exc:
                 raise ValueError(f"Preflight cannot parse prepared format preview for revision_item_id={item_id} target_index={target_index}: {exc}") from exc
-            ops = scoped_ops
-            char_check = verify_character_format_integrity(source_para, marked_para, clean_para, edit, authorized_format_operations=ops)
+            # Keep Pass-2 aggregation and the target object aligned with Verify.
+            character_ops = list(scoped_ops)
+            for sibling_index, sibling in enumerate(item.get("targets", [])):
+                if sibling_index == target_index or not isinstance(sibling, Mapping):
+                    continue
+                if (
+                    sibling.get("find") != physical.get("replace")
+                    or sibling.get("replace") != physical.get("replace")
+                ):
+                    continue
+                if (
+                    sibling.get("document") != physical.get("document")
+                    or sibling.get("part", "word/document.xml")
+                    != physical.get("part", "word/document.xml")
+                    or sibling.get("p_idx") != physical.get("p_idx")
+                ):
+                    continue
+                sibling_ops = sibling.get("format_operations", [])
+                if isinstance(sibling_ops, list):
+                    character_ops.extend(
+                        copy.deepcopy(row) for row in sibling_ops
+                        if isinstance(row, Mapping)
+                    )
+
+            if (
+                physical.get("find") == physical.get("replace")
+                and isinstance(physical.get("applies_to_target_index"), int)
+                and not physical.get("format_operation_contract")
+            ):
+                char_check = {
+                    "checked": False, "status": "NOT_APPLICABLE",
+                    "passed": True, "checked_characters": 0,
+                    "violations": [], "unverified": [],
+                    "affected_document": physical.get("document"),
+                    "paragraph_anchor": physical.get("p_idx"),
+                }
+            else:
+                char_check = verify_character_format_integrity(
+                    source_para, marked_para, clean_para, physical,
+                    authorized_format_operations=character_ops,
+                )
+
             script_source = _linked_script_source_target(plan, item_id, target_index, physical)
-            script_target = dict(edit)
+            script_target = dict(physical)
             for field in ("find", "replace", "replacement_format_map"):
                 if field in script_source:
                     script_target[field] = script_source.get(field)
-            script_check = verify_script_integrity(source_para, marked_para, clean_para, script_target, authorized_format_operations=ops)
-            contract_check = verify_format_operation_contract(source_para, marked_para, clean_para, physical)
+            script_check = verify_script_integrity(
+                source_para, marked_para, clean_para, script_target,
+                authorized_format_operations=scoped_ops,
+            )
+            contract_check = verify_format_operation_contract(
+                source_para, marked_para, clean_para, physical,
+            )
             if (char_check.get("status") not in {"PASS", "NOT_APPLICABLE"}
                     or not script_check.get("passed") or not contract_check.get("passed")):
                 detail = [
@@ -3256,6 +3321,9 @@ def preflight_plan(plan: dict[str, Any], author: str = "Co_Reviewer Preflight") 
     composite_targets = []
     composite_extra = 0
     source_hash_cache: dict[str, str] = {}
+    # One read-only source paragraph snapshot per input DOCX part for this
+    # Preflight invocation; never shared with Apply or independent Verify.
+    source_paragraph_cache: dict[tuple[str, str], tuple[ET.Element, ...]] = {}
     for item in eligible_items:
         for target_index, target in enumerate(item["targets"]):
             target_refs.append((item, target))
@@ -3298,7 +3366,10 @@ def preflight_plan(plan: dict[str, Any], author: str = "Co_Reviewer Preflight") 
                 })
                 composite_extra += len(physical_views) - 1
             for physical in physical_views:
-                _preflight_reject_mapped_format_conflicts(plan, str(item["id"]), target_index, physical)
+                _preflight_reject_mapped_format_conflicts(
+                    plan, str(item["id"]), target_index, physical,
+                    source_paragraph_cache=source_paragraph_cache,
+                )
                 edit = {
                     "find": physical["find"], "replace": physical["replace"],
                     "action": physical.get("action", "replace"),
