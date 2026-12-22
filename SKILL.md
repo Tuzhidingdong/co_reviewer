@@ -306,6 +306,39 @@ Mechanical Verify proves that the DOCX matches the authorized Plan; it does **no
 
 This audit checks instruction-to-Plan translation and final visible formatting. It does not establish scientific correctness or replace author semantic review.
 
+Use the official read-only scanner and finalizer before Final Gate. Pass **every** delivered Marked and Clean DOCX explicitly, and classify each candidate in the generated JSON (`classification`, `expected_visible_text`, `expected_format`). Do not infer whether a candidate is literal or formatting syntax from its characters alone:
+
+```powershell
+$approvedPlan = Join-Path $batchDir "revision_plan.applied.json"
+$instructionFile = "<exact-original-instruction-file>"
+$markedDocx = "<delivered-marked.docx>"
+$cleanDocx = "<delivered-clean.docx>"
+$candidates = Join-Path $batchDir "reports\final_markup_audit.candidates.json"
+$markupAudit = Join-Path $batchDir "reports\final_markup_audit.json"
+
+python scripts/co_reviewer_cli.py scan-markup-audit `
+  --instructions $instructionFile `
+  --plan $approvedPlan `
+  --document "marked-manuscript=$markedDocx" `
+  --document "clean-manuscript=$cleanDocx" `
+  --out $candidates
+
+# Agent/reviewer fills classification, expected_visible_text and expected_format
+# for every candidate in $candidates, preserving candidate IDs and coordinates.
+python scripts/co_reviewer_cli.py finalize-markup-audit `
+  --candidates $candidates `
+  --instructions $instructionFile `
+  --plan $approvedPlan `
+  --out $markupAudit
+
+python scripts/co_reviewer_cli.py final-gate `
+  --plan $approvedPlan `
+  --docs $markedDocx $cleanDocx `
+  --round-root $roundRoot `
+  --markup-audit $markupAudit
+```
+
+scan-markup-audit exits successfully after writing the unresolved candidate inventory; it does not classify or approve candidates. finalize-markup-audit independently rebuilds the inventory and returns non-zero unless all candidates pass. The final-gate command **hard-validates** the final report, instruction/Plan/document hashes, and exact Marked + Clean delivery set. When --markup-audit is omitted, Final Gate searches the batch `reports/final_markup_audit.json`; absence, malformed content, stale hashes, failed/unresolved candidates, or any omitted delivered DOCX blocks Final Gate. There is no skip switch.
 
 Only after the author has reviewed the revised Manuscript/SI and confirmed scientific meaning/cross-document consistency, record verification against the exact Patch IDs:
 

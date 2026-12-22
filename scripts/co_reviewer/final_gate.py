@@ -301,6 +301,214 @@ def _resolve_delivered_docs(
     return resolved
 
 
+def _validate_markup_audit_report(
+    report: dict[str, Any] | None,
+    report_file: str | Path | None,
+    instruction_coverage: dict[str, Any] | None,
+    plan_file: str | Path | None,
+    delivered_docs: list[Path],
+) -> dict[str, Any]:
+    """Validate the mandatory source-markup audit and every byte-level binding."""
+    errors: list[str] = []
+    plan_path: Path | None = None
+    candidate_path: Path | None = None
+    audit_path = Path(report_file).expanduser().resolve() if report_file else None
+    if audit_path is None or not audit_path.is_file():
+        errors.append(
+            "Markup audit report is missing; expected reports/final_markup_audit.json."
+        )
+    if not isinstance(report, Mapping):
+        errors.append("Markup audit report JSON is missing or its root is not an object.")
+        report = {}
+
+    if report.get("schema_version") != "1.0":
+        errors.append("Markup audit report schema_version must be 1.0.")
+
+    source_info = (
+        instruction_coverage.get("source_instruction")
+        if isinstance(instruction_coverage, Mapping) else None
+    )
+    if not isinstance(source_info, Mapping):
+        errors.append("Original instruction source binding is missing from Coverage.")
+        source_path = None
+        coverage_source_sha = None
+    else:
+        raw_source_path = source_info.get("file") or source_info.get("path")
+        source_path = Path(str(raw_source_path)).expanduser().resolve() if raw_source_path else None
+        coverage_source_sha = source_info.get("sha256")
+    if source_path is None or not source_path.is_file():
+        errors.append("Original instruction file referenced by Coverage is missing.")
+    else:
+        actual_source_sha = _sha256(source_path)
+        if report.get("source_instruction_sha256") != actual_source_sha:
+            errors.append("Markup audit source_instruction_sha256 does not match the current instruction file.")
+        if coverage_source_sha and coverage_source_sha != actual_source_sha:
+            errors.append("Coverage source-instruction SHA-256 does not match the current instruction file.")
+
+    if plan_file is None:
+        errors.append("The exact authorized Plan file is required to validate markup audit binding.")
+    else:
+        plan_path = Path(plan_file).expanduser().resolve()
+        if not plan_path.is_file():
+            errors.append(f"Authorized Plan file is missing: {plan_path}")
+        elif report.get("plan_sha256") != _sha256(plan_path):
+            errors.append("Markup audit plan_sha256 does not match the current authorized Plan file.")
+
+    raw_candidate_path = report.get("candidate_manifest_file")
+    raw_candidate_sha = report.get("candidate_manifest_sha256")
+    if not isinstance(raw_candidate_path, str) or not raw_candidate_path.strip():
+        errors.append("Final markup audit must bind its classified candidate manifest file.")
+    else:
+        candidate_path = Path(raw_candidate_path).expanduser().resolve()
+        if not candidate_path.is_file():
+            errors.append("Classified markup candidate manifest file is missing.")
+        elif not isinstance(raw_candidate_sha, str) or raw_candidate_sha != _sha256(candidate_path):
+            errors.append("Classified markup candidate manifest SHA-256 mismatch.")
+
+    report_docs = report.get("documents")
+    if not isinstance(report_docs, list):
+        errors.append("Markup audit documents must be an array.")
+        report_docs = []
+    audited: dict[str, Mapping[str, Any]] = {}
+    for row in report_docs:
+        if not isinstance(row, Mapping) or not isinstance(row.get("path"), str):
+            errors.append("Markup audit contains a malformed document binding.")
+            continue
+        path = str(Path(row["path"]).expanduser().resolve())
+        if path in audited:
+            errors.append(f"Markup audit contains duplicate DOCX binding: {path}")
+            continue
+        audited[path] = row
+        parts = row.get("parts_scanned")
+        if not isinstance(parts, list) or "word/document.xml" not in parts:
+            errors.append(f"Markup audit did not scan the main Word document part: {path}")
+
+    delivered = {str(path.expanduser().resolve()) for path in delivered_docs}
+    missing = sorted(delivered - set(audited))
+    extra = sorted(set(audited) - delivered)
+    if missing:
+        errors.append(
+            "Delivered DOCX files are not covered by markup audit: " + ", ".join(missing)
+        )
+    if extra:
+        errors.append(
+            "Markup audit includes files outside this Final Gate delivery set: " + ", ".join(extra)
+        )
+    for path in sorted(delivered):
+        row = audited.get(path)
+        if row is None:
+            continue
+        target = Path(path)
+        if not target.is_file():
+            errors.append(f"Delivered DOCX is missing: {path}")
+            continue
+        if row.get("sha256") != _sha256(target):
+            errors.append(f"Markup audit DOCX SHA-256 mismatch: {path}")
+
+    counts: dict[str, int] = {}
+    for name in ("total", "passed", "failed", "unresolved"):
+        value = report.get(name)
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            errors.append(f"Markup audit {name} count must be a non-negative integer.")
+            counts[name] = -1
+        else:
+            counts[name] = value
+    if all(value >= 0 for value in counts.values()):
+        if counts["passed"] + counts["failed"] + counts["unresolved"] != counts["total"]:
+            errors.append("Markup audit counts do not reconcile to total.")
+        candidates = report.get("candidates")
+        if not isinstance(candidates, list):
+            errors.append("Markup audit candidates must be an array.")
+        else:
+            observed = {
+                "passed": sum(1 for item in candidates if isinstance(item, Mapping) and item.get("result") == "passed"),
+                "failed": sum(1 for item in candidates if isinstance(item, Mapping) and item.get("result") == "failed"),
+                "unresolved": sum(1 for item in candidates if isinstance(item, Mapping) and item.get("result") == "unresolved"),
+            }
+            audit_errors = report.get("audit_errors") or []
+            if not isinstance(audit_errors, list):
+                errors.append("Markup audit audit_errors must be an array.")
+                audit_errors = ["malformed"]
+            observed["failed"] += len(audit_errors)
+            if any(observed[key] != counts[key] for key in observed):
+                errors.append("Markup audit summary counts do not match candidate results.")
+            if len(candidates) + len(audit_errors) != counts["total"]:
+                errors.append("Markup audit total does not match its candidate/error inventory.")
+
+    if counts.get("failed", 0) > 0:
+        errors.append(f"Markup audit reports failed={counts['failed']}.")
+    if counts.get("unresolved", 0) > 0:
+        errors.append(f"Markup audit reports unresolved={counts['unresolved']}.")
+    if report.get("gate_passed") is not True:
+        errors.append("Markup audit gate_passed must be true.")
+
+    # Re-run the official finalizer from the exact classified manifest. This
+    # independently detects a hand-edited/forged final report and rechecks the
+    # current source, Plan, Marked and Clean package bytes.
+    if candidate_path is not None and candidate_path.is_file() and source_path is not None and plan_path is not None:
+        try:
+            from co_reviewer.markup_audit import finalize_markup_audit
+
+            independently_verified = finalize_markup_audit(
+                candidate_path, source_path, plan_path
+            )
+            for key in ("total", "passed", "failed", "unresolved", "gate_passed"):
+                if report.get(key) != independently_verified.get(key):
+                    errors.append(
+                        f"Final markup audit {key} differs from independent re-scan."
+                    )
+            def _classification_signature(rows: Any) -> dict[str, tuple[Any, ...]]:
+                if not isinstance(rows, list):
+                    return {}
+                return {
+                    str(row.get("candidate_id")): (
+                        row.get("classification"),
+                        row.get("expected_visible_text"),
+                        row.get("expected_format"),
+                        row.get("result"),
+                    )
+                    for row in rows if isinstance(row, Mapping)
+                }
+            if _classification_signature(report.get("candidates")) != _classification_signature(
+                independently_verified.get("candidates")
+            ):
+                errors.append("Final markup audit candidate classifications/results differ from independent re-scan.")
+            def _document_signature(rows: Any) -> dict[str, tuple[Any, ...]]:
+                if not isinstance(rows, list):
+                    return {}
+                return {
+                    str(Path(row.get("path", "")).expanduser().resolve()): (
+                        row.get("role"),
+                        row.get("sha256"),
+                        tuple(sorted(row.get("parts_scanned") or [])),
+                        row.get("paragraphs_scanned"),
+                    )
+                    for row in rows if isinstance(row, Mapping) and row.get("path")
+                }
+            if _document_signature(report.get("documents")) != _document_signature(
+                independently_verified.get("documents")
+            ):
+                errors.append("Final markup audit document/Word-part inventory differs from independent re-scan.")
+            if set(_document_signature(independently_verified.get("documents"))) != delivered:
+                errors.append("Independent markup re-scan did not include every Final Gate delivered DOCX.")
+            if independently_verified.get("gate_passed") is not True:
+                errors.append("Independent source-markup re-scan did not pass.")
+        except (OSError, ValueError, KeyError, RuntimeError, json.JSONDecodeError) as exc:
+            errors.append(f"Independent markup audit re-scan failed: {exc}")
+
+    return {
+        "status": "PASS" if not errors else "FAIL",
+        "report_file": str(audit_path) if audit_path else None,
+        "total": counts.get("total", 0),
+        "passed": counts.get("passed", 0),
+        "failed": counts.get("failed", 0),
+        "unresolved": counts.get("unresolved", 0),
+        "audited_documents": len(audited),
+        "delivered_documents": len(delivered),
+        "errors": errors,
+    }
+
+
 def _is_format_change_entry(entry: dict[str, Any]) -> bool:
     find_text = entry.get("find")
     replace_text = entry.get("replace")
@@ -381,6 +589,8 @@ def evaluate_final_gate(
     verification_scope: str | None = None,
     expected_target_refs: list[tuple[str, int]] | None = None,
     format_gate: dict[str, Any] | None = None,
+    markup_audit_report: dict[str, Any] | None = None,
+    markup_audit_file: str | Path | None = None,
 ) -> dict[str, Any]:
     """Evaluate all Final Delivery Hard Gate checks and return structured report."""
     blockers: list[str] = []
@@ -591,6 +801,37 @@ def evaluate_final_gate(
 
     # Check B: DOCX Quality & Word COM PDF Gate
     delivered_docs = _resolve_delivered_docs(docs, plan, round_root)
+    if markup_audit_file is None:
+        audit_search_dirs = []
+        if plan_file is not None:
+            plan_parent = Path(plan_file).expanduser().resolve().parent
+            audit_search_dirs.extend([plan_parent / "reports", plan_parent.parent / "reports"])
+        if round_root is not None:
+            audit_search_dirs.append(Path(round_root).expanduser().resolve() / "reports")
+        for directory in audit_search_dirs:
+            candidate_path = directory / "final_markup_audit.json"
+            if candidate_path.is_file():
+                markup_audit_file = candidate_path
+                break
+    if markup_audit_report is None and markup_audit_file is not None:
+        try:
+            markup_audit_report = json.loads(
+                Path(markup_audit_file).expanduser().read_text(encoding="utf-8")
+            )
+        except (OSError, json.JSONDecodeError):
+            markup_audit_report = None
+    markup_audit_gate = _validate_markup_audit_report(
+        markup_audit_report,
+        markup_audit_file,
+        instruction_coverage,
+        plan_file,
+        delivered_docs,
+    )
+    if markup_audit_gate["status"] != "PASS":
+        blockers.extend(
+            "Markup audit gate failed: " + str(error)
+            for error in markup_audit_gate["errors"]
+        )
     doc_results: list[dict[str, Any]] = []
     if not delivered_docs:
         quality_status = "FAIL"
@@ -782,6 +1023,7 @@ def evaluate_final_gate(
         and quality_status == "PASS"
         and pdf_render_status in {"PASS", "SKIPPED_TEST_ONLY"}
         and fallback_gate_status in {"PASS", "WAIVED"}
+        and markup_audit_gate["status"] == "PASS"
         and not blockers
     )
     verdict = "READY" if patch_ready else "BLOCKED"
@@ -854,6 +1096,7 @@ def evaluate_final_gate(
             "instruction_lifecycle": lifecycle_status,
             "character_format_integrity": character_format_integrity["status"],
             "format_operation_contract": contract_integrity["status"],
+            "markup_audit": markup_audit_gate["status"],
             "docx_quality": quality_status,
             "word_com_pdf": pdf_render_status,
             "zero_silent_fallback": fallback_gate_status,
@@ -864,6 +1107,7 @@ def evaluate_final_gate(
         "script_integrity": script_integrity,
         "character_format_integrity": character_format_integrity,
         "format_operation_contract_integrity": contract_integrity,
+        "markup_audit": markup_audit_gate,
         "fallback_details": fallback_metrics["details"],
         "instruction_coverage": instruction_coverage_report,
         "documents": doc_results,
@@ -906,6 +1150,14 @@ def render_final_gate_markdown(report: dict[str, Any]) -> str:
         f"- No change / not applicable: {report.get('instruction_coverage', {}).get('no_change_count', 0)}",
         f"- Manually completed: {report.get('instruction_coverage', {}).get('manual_completed_count', 0)}",
         f"- Unresolved: {report.get('instruction_coverage', {}).get('unresolved_count', 0)}",
+        "",
+        "## Source Markup Audit",
+        "",
+        f"- Status: {report.get('gates', {}).get('markup_audit', 'FAIL')}",
+        f"- Candidates: {report.get('markup_audit', {}).get('total', 0)}",
+        f"- Passed: {report.get('markup_audit', {}).get('passed', 0)}",
+        f"- Failed: {report.get('markup_audit', {}).get('failed', 0)}",
+        f"- Unresolved: {report.get('markup_audit', {}).get('unresolved', 0)}",
         "",
         "## Character Format Integrity",
         "",

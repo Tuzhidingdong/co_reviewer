@@ -12179,6 +12179,60 @@ def _parse_document_roles(values: list[str] | None) -> dict[str, str]:
     return result
 
 
+def _parse_markup_audit_documents(values):
+    documents = []
+    for value in values or []:
+        if "=" not in value:
+            raise ValueError(
+                f"Invalid --document binding {value!r}; expected ROLE=DOCX_PATH."
+            )
+        role, path = value.split("=", 1)
+        role = role.strip().lower()
+        path = path.strip()
+        if not role or not path:
+            raise ValueError(
+                f"Invalid --document binding {value!r}; expected ROLE=DOCX_PATH."
+            )
+        documents.append({"role": role, "path": str(Path(path).expanduser().resolve())})
+    if not documents:
+        raise ValueError("At least one --document ROLE=DOCX_PATH binding is required.")
+    return documents
+
+
+def cmd_scan_markup_audit(args):
+    from co_reviewer.markup_audit import scan_markup_audit, write_json_report
+
+    documents = _parse_markup_audit_documents(args.document)
+    report = scan_markup_audit(args.instructions, args.plan, documents)
+    output = Path(args.out).expanduser().resolve()
+    if output.exists():
+        raise ValueError(f"Refusing to overwrite existing markup candidate manifest: {output}")
+    write_json_report(output, report)
+    print(
+        f"[MARKUP AUDIT SCAN] candidates={report['total']} "
+        f"documents={len(report['documents'])} unresolved={report['unresolved']}"
+    )
+    print(f"[MARKUP AUDIT CANDIDATES] {output}")
+    return 0
+
+
+def cmd_finalize_markup_audit(args):
+    from co_reviewer.markup_audit import finalize_markup_audit, write_json_report
+
+    report = finalize_markup_audit(args.candidates, args.instructions, args.plan)
+    output = Path(args.out).expanduser().resolve()
+    if output.exists():
+        raise ValueError(f"Refusing to overwrite existing final markup audit report: {output}")
+    write_json_report(output, report)
+    print(
+        f"[MARKUP AUDIT] total={report['total']} passed={report['passed']} "
+        f"failed={report['failed']} unresolved={report['unresolved']} "
+        f"gate_passed={report['gate_passed']}"
+    )
+    print(f"[MARKUP AUDIT JSON] {output}")
+    return 0 if report["gate_passed"] else 1
+
+
 def cmd_final_gate(args):
     from co_reviewer.final_gate import evaluate_final_gate, write_final_gate_reports
 
@@ -12245,6 +12299,25 @@ def cmd_final_gate(args):
     elif plan is not None and apply_reports is not None:
         verify_report = verify_apply_report(plan, apply_reports)
 
+    markup_audit_path = (
+        Path(args.markup_audit).expanduser().resolve()
+        if getattr(args, "markup_audit", None) else None
+    )
+    if markup_audit_path is None:
+        search_dirs = []
+        if plan_path is not None:
+            search_dirs.extend([plan_path.parent / "reports", plan_path.parent.parent / "reports"])
+        if round_root_path is not None:
+            search_dirs.append(round_root_path / "reports")
+        for directory in search_dirs:
+            candidate = directory / "final_markup_audit.json"
+            if candidate.is_file():
+                markup_audit_path = candidate.resolve()
+                break
+    markup_audit_report = None
+    if markup_audit_path is not None and markup_audit_path.is_file():
+        markup_audit_report = json.loads(markup_audit_path.read_text(encoding="utf-8"))
+
     format_gate = None
     if getattr(args, "format_gate_report", None):
         format_gate = json.loads(
@@ -12274,6 +12347,8 @@ def cmd_final_gate(args):
         final_round_verification=final_round_verification,
         verification_scope=getattr(args, "verification_scope", None),
         format_gate=format_gate,
+        markup_audit_report=markup_audit_report,
+        markup_audit_file=markup_audit_path,
         expected_target_refs=(
             _expected_plan_target_refs(plan) if isinstance(plan, dict) else None
         ),
@@ -12485,8 +12560,39 @@ def build_parser():
     ia.add_argument("--out-authorization", required=True, help="New instruction_based_authorization receipt path.")
     ia.add_argument("--instruction-analysis", help="Optional validated Agent instruction analysis; legacy Format Requirements payloads are rejected for new authorizations.")
     ia.set_defaults(func=cmd_authorize_instruction_plan)
+    mas = sub.add_parser(
+        "scan-markup-audit",
+        help="Read-only scan of source instructions, Plan operands and delivered DOCX for markup candidates.",
+    )
+    mas.add_argument("--instructions", required=True, help="Original author instruction file (UTF-8 text or DOCX).")
+    mas.add_argument("--plan", required=True, help="Exact authorized Plan JSON file.")
+    mas.add_argument(
+        "--document", action="append", required=True, metavar="ROLE=DOCX_PATH",
+        help="Audited delivered DOCX; repeat for every Marked and Clean output (e.g. marked-manuscript=... and clean-manuscript=...).",
+    )
+    mas.add_argument(
+        "--out", default="reports/final_markup_audit.candidates.json",
+        help="New unresolved candidate manifest path.",
+    )
+    mas.set_defaults(func=cmd_scan_markup_audit)
+    maf = sub.add_parser(
+        "finalize-markup-audit",
+        help="Re-scan exact source/Plan/DOCX bytes and verify explicit candidate classifications.",
+    )
+    maf.add_argument("--candidates", required=True, help="Agent-classified candidate manifest JSON.")
+    maf.add_argument("--instructions", required=True, help="Same original instruction file used by scan-markup-audit.")
+    maf.add_argument("--plan", required=True, help="Same exact authorized Plan JSON file used by scan-markup-audit.")
+    maf.add_argument(
+        "--out", default="reports/final_markup_audit.json",
+        help="Final report path consumed by final-gate.",
+    )
+    maf.set_defaults(func=cmd_finalize_markup_audit)
     fg = sub.add_parser("final-gate", help="Run Final Delivery Hard Gate checks and emit JSON/Markdown reconciliation reports.")
     fg.add_argument("--plan", help="Optional revision plan JSON path.")
+    fg.add_argument(
+        "--markup-audit",
+        help="Required source-markup audit JSON; defaults to reports/final_markup_audit.json in the batch directory.",
+    )
     fg.add_argument("--verify-report", help="Optional verification report JSON path.")
     fg.add_argument("--apply-report", help="Optional apply report JSON path.")
     fg.add_argument("--docs", nargs="+", help="Optional delivered DOCX file paths.")
