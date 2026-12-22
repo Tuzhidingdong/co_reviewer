@@ -310,6 +310,8 @@ def _validate_markup_audit_report(
 ) -> dict[str, Any]:
     """Validate the mandatory source-markup audit and every byte-level binding."""
     errors: list[str] = []
+    plan_path: Path | None = None
+    candidate_path: Path | None = None
     audit_path = Path(report_file).expanduser().resolve() if report_file else None
     if audit_path is None or not audit_path.is_file():
         errors.append(
@@ -351,6 +353,17 @@ def _validate_markup_audit_report(
             errors.append(f"Authorized Plan file is missing: {plan_path}")
         elif report.get("plan_sha256") != _sha256(plan_path):
             errors.append("Markup audit plan_sha256 does not match the current authorized Plan file.")
+
+    raw_candidate_path = report.get("candidate_manifest_file")
+    raw_candidate_sha = report.get("candidate_manifest_sha256")
+    if not isinstance(raw_candidate_path, str) or not raw_candidate_path.strip():
+        errors.append("Final markup audit must bind its classified candidate manifest file.")
+    else:
+        candidate_path = Path(raw_candidate_path).expanduser().resolve()
+        if not candidate_path.is_file():
+            errors.append("Classified markup candidate manifest file is missing.")
+        elif not isinstance(raw_candidate_sha, str) or raw_candidate_sha != _sha256(candidate_path):
+            errors.append("Classified markup candidate manifest SHA-256 mismatch.")
 
     report_docs = report.get("documents")
     if not isinstance(report_docs, list):
@@ -428,6 +441,42 @@ def _validate_markup_audit_report(
         errors.append(f"Markup audit reports unresolved={counts['unresolved']}.")
     if report.get("gate_passed") is not True:
         errors.append("Markup audit gate_passed must be true.")
+
+    # Re-run the official finalizer from the exact classified manifest. This
+    # independently detects a hand-edited/forged final report and rechecks the
+    # current source, Plan, Marked and Clean package bytes.
+    if candidate_path is not None and candidate_path.is_file() and source_path is not None and plan_path is not None:
+        try:
+            from co_reviewer.markup_audit import finalize_markup_audit
+
+            independently_verified = finalize_markup_audit(
+                candidate_path, source_path, plan_path
+            )
+            for key in ("total", "passed", "failed", "unresolved", "gate_passed"):
+                if report.get(key) != independently_verified.get(key):
+                    errors.append(
+                        f"Final markup audit {key} differs from independent re-scan."
+                    )
+            def _classification_signature(rows: Any) -> dict[str, tuple[Any, ...]]:
+                if not isinstance(rows, list):
+                    return {}
+                return {
+                    str(row.get("candidate_id")): (
+                        row.get("classification"),
+                        row.get("expected_visible_text"),
+                        row.get("expected_format"),
+                        row.get("result"),
+                    )
+                    for row in rows if isinstance(row, Mapping)
+                }
+            if _classification_signature(report.get("candidates")) != _classification_signature(
+                independently_verified.get("candidates")
+            ):
+                errors.append("Final markup audit candidate classifications/results differ from independent re-scan.")
+            if independently_verified.get("gate_passed") is not True:
+                errors.append("Independent source-markup re-scan did not pass.")
+        except (OSError, ValueError, KeyError, RuntimeError, json.JSONDecodeError) as exc:
+            errors.append(f"Independent markup audit re-scan failed: {exc}")
 
     return {
         "status": "PASS" if not errors else "FAIL",

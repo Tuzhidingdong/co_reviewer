@@ -809,6 +809,7 @@ def finalize_markup_audit(
     plan: str | Path,
 ) -> dict[str, Any]:
     """Re-scan current inputs and verify the Agent's classifications against actual DOCX XML."""
+    candidate_path: Path | None = None
     if isinstance(candidates, Mapping):
         supplied = dict(candidates)
     else:
@@ -890,6 +891,8 @@ def finalize_markup_audit(
     total = len(candidates_out) + len(audit_errors)
     return {
         "schema_version": "1.0",
+        "candidate_manifest_file": str(candidate_path) if candidate_path else None,
+        "candidate_manifest_sha256": sha256_file(candidate_path) if candidate_path and candidate_path.is_file() else None,
         "generated_at_utc": __import__("datetime").datetime.now(
             __import__("datetime").timezone.utc
         ).isoformat(),

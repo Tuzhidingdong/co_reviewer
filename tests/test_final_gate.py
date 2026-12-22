@@ -183,33 +183,23 @@ class FinalGateTests(unittest.TestCase):
         self.write_valid_markup_audit()
 
     def write_valid_markup_audit(self):
-        import hashlib
-
-        self.markup_audit = {
-            "schema_version": "1.0",
-            "source_instruction_sha256": hashlib.sha256(
-                self.instruction_file.read_bytes()
-            ).hexdigest(),
-            "plan_sha256": hashlib.sha256(self.plan_file.read_bytes()).hexdigest(),
-            "documents": [{
-                "path": str(self.clean_docx.resolve()),
-                "role": "clean-manuscript",
-                "sha256": hashlib.sha256(self.clean_docx.read_bytes()).hexdigest(),
-                "parts_scanned": ["word/document.xml"],
-                "paragraphs_scanned": 1,
-            }],
-            "candidates": [],
-            "audit_errors": [],
-            "total": 0,
-            "passed": 0,
-            "failed": 0,
-            "unresolved": 0,
-            "gate_passed": True,
-        }
-        self.markup_audit_path.write_text(
-            json.dumps(self.markup_audit, ensure_ascii=False, indent=2),
-            encoding="utf-8",
+        from co_reviewer.markup_audit import (
+            finalize_markup_audit, scan_markup_audit, write_json_report,
         )
+
+        self.candidate_manifest_path = (
+            self.root / "reports" / "final_markup_audit.candidates.json"
+        )
+        manifest = scan_markup_audit(
+            self.instruction_file,
+            self.plan_file,
+            [{"path": str(self.clean_docx), "role": "clean-manuscript"}],
+        )
+        write_json_report(self.candidate_manifest_path, manifest)
+        self.markup_audit = finalize_markup_audit(
+            self.candidate_manifest_path, self.instruction_file, self.plan_file
+        )
+        write_json_report(self.markup_audit_path, self.markup_audit)
         return self.markup_audit
 
     def write_instruction_coverage_files(self):
