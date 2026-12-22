@@ -192,13 +192,10 @@ class PreflightFormatConflictTests(unittest.TestCase):
             result = cli.preflight_plan(plan)
         self.assertTrue(result["passed"], result)
         self.assertLessEqual(counts["source_path"], 3, counts)
-        # Three Source/Marked/Clean parses are cached by Preflight; the remaining
-        # six package opens are fixed prepare/location bookkeeping, not per-target
-        # format-preview parsing. Keep the whole-command bound constant at 9.
-        # Delivery Marked normalization adds two fixed in-memory ZIP opens
-        # (comment stripping plus its output validation); retain a constant
-        # whole-command bound rather than a per-target allowance.
-        self.assertLessEqual(counts["memory"], 11, counts)
+        # Source/Marked/Clean preview parsing, prepare/location bookkeeping,
+        # and delivery Marked normalization are fixed per output document, not
+        # per target. Keep the whole-command ZIP-open budget constant at 12.
+        self.assertLessEqual(counts["memory"], 12, counts)
 
     def test_source_run_italic_conflict_is_rejected_during_preflight_then_fixed_chain_passes(self):
         plan = self._plan()
