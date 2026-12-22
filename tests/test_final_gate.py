@@ -176,6 +176,42 @@ class FinalGateTests(unittest.TestCase):
             approved_at_utc="2026-11-23T10:00:00+00:00",
         )
 
+        self.plan_file = self.root / "revision_plan.json"
+        self.plan_file.write_text(json.dumps(self.plan), encoding="utf-8")
+        self.markup_audit_path = self.root / "reports" / "final_markup_audit.json"
+        self.markup_audit_path.parent.mkdir(parents=True, exist_ok=True)
+        self.write_valid_markup_audit()
+
+    def write_valid_markup_audit(self):
+        import hashlib
+
+        self.markup_audit = {
+            "schema_version": "1.0",
+            "source_instruction_sha256": hashlib.sha256(
+                self.instruction_file.read_bytes()
+            ).hexdigest(),
+            "plan_sha256": hashlib.sha256(self.plan_file.read_bytes()).hexdigest(),
+            "documents": [{
+                "path": str(self.clean_docx.resolve()),
+                "role": "clean-manuscript",
+                "sha256": hashlib.sha256(self.clean_docx.read_bytes()).hexdigest(),
+                "parts_scanned": ["word/document.xml"],
+                "paragraphs_scanned": 1,
+            }],
+            "candidates": [],
+            "audit_errors": [],
+            "total": 0,
+            "passed": 0,
+            "failed": 0,
+            "unresolved": 0,
+            "gate_passed": True,
+        }
+        self.markup_audit_path.write_text(
+            json.dumps(self.markup_audit, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        return self.markup_audit
+
     def write_instruction_coverage_files(self):
         coverage_path = self.root / "instruction_coverage.json"
         approval_path = self.root / "instruction_coverage_approval.json"
@@ -202,6 +238,7 @@ class FinalGateTests(unittest.TestCase):
             skip_word_com=True,
             instruction_coverage=self.instruction_coverage,
             instruction_coverage_approval=self.instruction_coverage_approval,
+            plan_file=self.plan_file,
         )
         self.assertEqual(report["verdict"], "READY")
         self.assertEqual(report["reconciliation"]["input_items"], 2)
@@ -336,6 +373,69 @@ class FinalGateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exactly match"):
             cli.cmd_approve_instruction_coverage(stale)
         self.assertFalse(Path(stale.out).exists())
+
+
+    def _evaluate_with_markup_gate(self, docs=None, report=None):
+        if report is not None:
+            self.markup_audit_path.write_text(
+                json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
+        return evaluate_final_gate(
+            plan=self.plan,
+            verify_report=self.verify_report,
+            apply_reports=self.apply_reports,
+            docs=docs or [self.clean_docx],
+            round_root=self.root,
+            skip_word_com=True,
+            instruction_coverage=self.instruction_coverage,
+            instruction_coverage_approval=self.instruction_coverage_approval,
+            plan_file=self.plan_file,
+        )
+
+    def test_final_gate_blocks_missing_markup_audit_report(self):
+        self.markup_audit_path.unlink()
+        report = self._evaluate_with_markup_gate()
+        self.assertEqual(report["verdict"], "BLOCKED")
+        self.assertEqual(report["gates"]["markup_audit"], "FAIL")
+
+    def test_final_gate_blocks_markup_audit_hash_tampering(self):
+        audit = dict(self.markup_audit)
+        audit["plan_sha256"] = "0" * 64
+        report = self._evaluate_with_markup_gate(report=audit)
+        self.assertEqual(report["verdict"], "BLOCKED")
+        self.assertTrue(any("plan_sha256" in item for item in report["markup_audit"]["errors"]))
+
+    def test_final_gate_blocks_markup_audit_failed_candidates(self):
+        audit = dict(self.markup_audit)
+        audit.update({
+            "candidates": [{"candidate_id": "MA-test", "result": "failed"}],
+            "total": 1, "passed": 0, "failed": 1, "unresolved": 0,
+            "gate_passed": False,
+        })
+        report = self._evaluate_with_markup_gate(report=audit)
+        self.assertEqual(report["verdict"], "BLOCKED")
+        self.assertTrue(any("failed=1" in item for item in report["markup_audit"]["errors"]))
+
+    def test_final_gate_blocks_markup_audit_unresolved_candidates(self):
+        audit = dict(self.markup_audit)
+        audit.update({
+            "candidates": [{"candidate_id": "MA-test", "result": "unresolved"}],
+            "total": 1, "passed": 0, "failed": 0, "unresolved": 1,
+            "gate_passed": False,
+        })
+        report = self._evaluate_with_markup_gate(report=audit)
+        self.assertEqual(report["verdict"], "BLOCKED")
+        self.assertTrue(any("unresolved=1" in item for item in report["markup_audit"]["errors"]))
+
+    def test_final_gate_blocks_when_clean_docx_is_omitted_from_markup_audit(self):
+        clean_copy = self.root / "second_clean.docx"
+        make_valid_docx(clean_copy)
+        report = self._evaluate_with_markup_gate(docs=[self.clean_docx, clean_copy])
+        self.assertEqual(report["verdict"], "BLOCKED")
+        self.assertTrue(any(
+            "not covered by markup audit" in item
+            for item in report["markup_audit"]["errors"]
+        ))
 
     def test_final_gate_blocks_missing_instruction_coverage(self):
         report = evaluate_final_gate(
