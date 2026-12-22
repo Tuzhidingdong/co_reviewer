@@ -629,6 +629,7 @@ def _inventory(
             "document": identity.get("document"),
             "part": identity.get("part"),
             "paragraph_anchor": identity.get("paragraph_anchor"),
+            "paragraph_index": identity.get("paragraph_index"),
             "output_file": identity["output_file"],
         }
         if option not in target_ref_options:
