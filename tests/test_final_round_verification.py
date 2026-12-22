@@ -215,6 +215,7 @@ class FinalGateStatusSemanticsTests(unittest.TestCase):
             skip_word_com=True,
             instruction_coverage=self.fixture.instruction_coverage,
             instruction_coverage_approval=self.fixture.instruction_coverage_approval,
+            plan_file=self.fixture.plan_file,
             final_round_verification=round_verification,
             verification_scope=scope,
         )
