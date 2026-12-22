@@ -754,7 +754,18 @@ def _locate_visible_text(
     """Locate text only inside the selected paragraph, then disambiguate locally."""
     if not visible_text:
         return []
-    locator = locator if isinstance(locator, Mapping) else {}
+    if not isinstance(locator, Mapping):
+        return []
+    allowed_locator_fields = {
+        "context_before", "context_after", "expected_context", "occurrence_index",
+    }
+    if set(locator) - allowed_locator_fields:
+        return []
+    for field in ("context_before", "context_after", "expected_context"):
+        if field in locator and (
+            not isinstance(locator[field], str) or not locator[field]
+        ):
+            return []
     scoped = [
         paragraph for paragraph in paragraphs
         if (not part or paragraph["part"] == part)
@@ -830,7 +841,10 @@ def _verify_replacement_candidate(
     classification = candidate["classification"]
     if classification == "literal":
         expected = candidate["exact_token"]
-    locator = candidate.get("locator") or {}
+    raw_locator = candidate.get("locator")
+    if raw_locator is not None and not isinstance(raw_locator, Mapping):
+        return False, "Explicit target locator must be an object."
+    locator = raw_locator if raw_locator is not None else {}
     target_paragraph_index = target.get("paragraph_index")
     if not target.get("paragraph_anchor") and not target_paragraph_index:
         return False, "Target identity has no paragraph anchor/index; exact paragraph binding is required."
@@ -1178,13 +1192,11 @@ def finalize_markup_audit(
         for field in ("target_ref", "confirmation"):
             if field in annotation:
                 current[field] = annotation[field]
-        locator = {
-            field: annotation[field]
-            for field in ("context_before", "context_after", "expected_context", "occurrence_index")
-            if field in annotation
-        }
-        if locator:
-            current["locator"] = locator
+        # context_before/context_after at the candidate's top level are source
+        # excerpts for review, not document locators. Only an explicit locator
+        # object may constrain matching inside the bound delivery paragraph.
+        if "locator" in annotation:
+            current["locator"] = annotation["locator"]
         current["result"] = "unresolved"
         current["result_reason"] = "Awaiting explicit semantic classification."
         candidates_out.append(current)
