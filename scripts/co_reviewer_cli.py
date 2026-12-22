@@ -3110,7 +3110,9 @@ def _preflight_verify_prepared_formats(
                 if field in script_source:
                     script_target[field] = script_source.get(field)
             script_check = verify_script_integrity(source_para, marked_para, clean_para, script_target, authorized_format_operations=ops)
-            if char_check.get("status") not in {"PASS", "NOT_APPLICABLE"} or not script_check.get("passed"):
+            contract_check = verify_format_operation_contract(source_para, marked_para, clean_para, physical)
+            if (char_check.get("status") not in {"PASS", "NOT_APPLICABLE"}
+                    or not script_check.get("passed") or not contract_check.get("passed")):
                 detail = [
                     f"character_offset={x.get('offset')} expected={x.get('expected_format')} actual={x.get('actual_format')}"
                     for x in char_check.get("violations", [])[:4]
@@ -3118,10 +3120,15 @@ def _preflight_verify_prepared_formats(
                 if not script_check.get("passed"):
                     detail.append(script_check.get("failure_reason") or "script range conflict")
                     detail.extend(f"script_offset={x.get('offset')} expected={x.get('expected_vertAlign')} actual={x.get('actual_vertAlign')}" for x in script_check.get("lost_tokens", [])[:4])
+                if not contract_check.get("passed"):
+                    detail.extend(
+                        str(x.get("reason", x)) if isinstance(x, Mapping) else str(x)
+                        for x in (contract_check.get("violations") or contract_check.get("unverified") or [])[:4]
+                    )
                 raise ValueError(
                     "PREFLIGHT_FORMAT_INTEGRITY_BLOCKED: "
                     f"revision_item_id={item_id} target_index={target_index}; " + "; ".join(detail[:8]) +
-                    "; refine replacement_format_map segments or authorize one exact single-target format_operations scope. Verify remains independent."
+                    "; refine replacement_format_map segmentation, or authorize one exact single-target format_operations scope. Verify remains independent."
                 )
 
 
