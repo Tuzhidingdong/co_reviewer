@@ -50,9 +50,13 @@ class PreflightFormatConflictTests(unittest.TestCase):
             cli.preflight_plan(plan)
         # Map the replacement to the baseline source Run instead; the full
         # Preflight -> Apply -> independent Verify chain must now pass.
+        # Keep exact character correspondence: "de" and "ta" remain italic
+        # from "beta", while the inserted "l" remains baseline.
         target["replacement_format_map"] = [
             {"replacement_start":0,"replacement_end":6,"source_offset":0},
-            {"replacement_start":6,"replacement_end":len("gamma delta"),"source_offset":0},
+            {"replacement_start":6,"replacement_end":8,"source_offset":6},
+            {"replacement_start":8,"replacement_end":9,"source_offset":0},
+            {"replacement_start":9,"replacement_end":11,"source_offset":8},
         ]
         preflight = cli.preflight_plan(plan)
         self.assertTrue(preflight["passed"])

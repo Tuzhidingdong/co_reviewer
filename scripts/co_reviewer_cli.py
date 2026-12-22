@@ -3079,51 +3079,60 @@ def _preflight_verify_prepared_formats(
             item = item_map.get(item_id)
             if item is None:
                 raise ValueError(f"Preflight cannot resolve revision_item_id={item_id}.")
-            physical_candidates = [
-                (target_index, physical)
-                for target_index, logical in enumerate(item.get("targets", []))
-                for physical in _physical_target_views(logical)
-            ]
+            declared_target_index = edit.get("target_index")
             target_id = edit.get("target_id")
+            operation_id = edit.get("operation_id")
+            if (
+                isinstance(declared_target_index, int)
+                and not isinstance(declared_target_index, bool)
+                and 0 <= declared_target_index < len(item.get("targets", []))
+            ):
+                logical_targets = [
+                    (declared_target_index, item["targets"][declared_target_index])
+                ]
+            else:
+                # Compatibility for prepared records created before target_index
+                # was included in the no-write Preflight edit contract.
+                logical_targets = list(enumerate(item.get("targets", [])))
             candidates = [
                 (target_index, physical)
-                for target_index, physical in physical_candidates
-                if isinstance(target_id, str) and target_id
-                and physical.get("target_id") == target_id
+                for target_index, logical in logical_targets
+                for physical in _physical_target_views(logical)
             ]
-            operation_id = edit.get("operation_id")
+
+            def _path_matches(candidate: Any, actual: str) -> bool:
+                if not isinstance(candidate, str) or not candidate:
+                    return False
+                try:
+                    return _canonical_artifact_path(candidate) == _canonical_artifact_path(actual)
+                except (OSError, TypeError, ValueError):
+                    return False
+
+            candidates = [
+                (target_index, physical)
+                for target_index, physical in candidates
+                if physical.get("document") == edit.get("document")
+                and _path_matches(physical.get("input_file"), input_file)
+                and _path_matches(physical.get("output_file"), _output_file)
+                and physical.get("part", "word/document.xml") == edit.get("part", "word/document.xml")
+                and physical.get("p_idx") == edit.get("p_idx")
+                and physical.get("find") == edit.get("find")
+                and physical.get("replace") == edit.get("replace")
+            ]
+            if isinstance(target_id, str) and target_id:
+                candidates = [
+                    (target_index, physical)
+                    for target_index, physical in candidates
+                    if physical.get("target_id", f"{item_id}:{target_index}") == target_id
+                ]
             if operation_id:
-                operation_matches = [
-                    row for row in (candidates or physical_candidates)
-                    if row[1].get("operation_id") == operation_id
+                candidates = [
+                    (target_index, physical)
+                    for target_index, physical in candidates
+                    if physical.get("operation_id") == operation_id
                 ]
-                if operation_matches:
-                    candidates = operation_matches
-                elif candidates:
-                    # A target ID that points at a different typed operation is
-                    # an identity mismatch, not a reason to fall back to fuzzy matching.
-                    candidates = []
-            if len(candidates) > 1:
-                exact_matches = [
-                    row for row in candidates
-                    if row[1].get("find") == edit.get("find")
-                    and row[1].get("replace") == edit.get("replace")
-                    and row[1].get("part", "word/document.xml") == edit.get("part", "word/document.xml")
-                    and row[1].get("p_idx") == edit.get("p_idx")
-                ]
-                if exact_matches:
-                    candidates = exact_matches
-            if not candidates:
-                for target_index, physical in physical_candidates:
-                    same_id = bool(operation_id) and physical.get("operation_id") == operation_id
-                    same_legacy = (
-                        not operation_id and physical.get("find") == edit.get("find")
-                        and physical.get("replace") == edit.get("replace")
-                        and physical.get("part", "word/document.xml") == edit.get("part", "word/document.xml")
-                        and physical.get("p_idx") == edit.get("p_idx")
-                    )
-                    if same_id or same_legacy:
-                        candidates.append((target_index, physical))
+            elif any(physical.get("operation_id") for _target_index, physical in candidates):
+                candidates = []
             if len(candidates) != 1:
                 raise ValueError(
                     f"Preflight target mapping ambiguous: revision_item_id={item_id} "
@@ -3143,24 +3152,28 @@ def _preflight_verify_prepared_formats(
             # result coordinates point into the evolving output document and
             # can differ after paragraph insertions.
             source_p_idx = edit.get("p_idx", result.get("p_idx"))
-            output_p_idx = result.get("p_idx", source_p_idx)
-            if (
-                isinstance(output_p_idx, int) and not isinstance(output_p_idx, bool)
-                and output_p_idx >= 0
-            ):
-                # Later insert_paragraph operations may shift an earlier target
-                # in the final prepared package. Their final indices are fixed
-                # after all edits, so account only for insertions that happened
-                # after this operation and now precede its output paragraph.
-                for later_index, later_result in enumerate(results):
-                    if later_index <= edit_index or later_result.get("action") != "insert_paragraph":
-                        continue
-                    inserted_p_idx = later_result.get("inserted_p_idx")
-                    if (
-                        isinstance(inserted_p_idx, int) and not isinstance(inserted_p_idx, bool)
-                        and inserted_p_idx <= output_p_idx
-                    ):
-                        output_p_idx += 1
+            output_p_idx = source_p_idx
+            if isinstance(output_p_idx, int) and not isinstance(output_p_idx, bool) and output_p_idx >= 0:
+                inserted_positions = [
+                    row.get("inserted_p_idx")
+                    for row in results
+                    if row.get("action") == "insert_paragraph"
+                    and isinstance(row.get("inserted_p_idx"), int)
+                    and not isinstance(row.get("inserted_p_idx"), bool)
+                    and row.get("inserted_p_idx") >= 0
+                ]
+                # Insert positions are resolved against the final output
+                # package. Solve the monotonic index equation so insertions
+                # both before and after this edit's sequence position are
+                # accounted for, without counting paragraphs inserted after it.
+                for _ in range(len(inserted_positions) + 1):
+                    shifted = source_p_idx + sum(
+                        1 for inserted_p_idx in inserted_positions
+                        if inserted_p_idx <= output_p_idx
+                    )
+                    if shifted == output_p_idx:
+                        break
+                    output_p_idx = shifted
             try:
                 parsed = []
                 for payload in (source_bytes, marked_bytes, clean_bytes):
@@ -3296,6 +3309,9 @@ def preflight_plan(plan: dict[str, Any], author: str = "Co_Reviewer Preflight") 
                     "part": physical.get("part", "word/document.xml"),
                     "revision_item_id": item["id"], "reviewer": item["reviewer"],
                     "target_id": physical.get("target_id", f"{item['id']}:{target_index}"),
+                    # Exact Plan coordinate; physical segments of a composite
+                    # may intentionally share one logical target_id.
+                    "target_index": target_index,
                     "supersedes_target_ids": list(physical.get("supersedes_target_ids", [])),
                     "repair_class": physical.get("repair_class"),
                     "document": physical["document"], "location": physical.get("location", ""),
