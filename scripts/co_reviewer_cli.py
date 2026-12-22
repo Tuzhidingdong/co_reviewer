@@ -3072,32 +3072,58 @@ def _preflight_verify_prepared_formats(
         if not isinstance(marked_bytes, bytes):
             raise ValueError("Preflight prepared DOCX bytes are missing.")
         clean_bytes = accepted_view_docx_bytes(marked_bytes)
-        for edit, result in zip(edits, results):
+        for edit_index, (edit, result) in enumerate(zip(edits, results)):
             if edit.get("action") == "insert_paragraph":
                 continue
             item_id = str(edit.get("revision_item_id") or "")
             item = item_map.get(item_id)
             if item is None:
                 raise ValueError(f"Preflight cannot resolve revision_item_id={item_id}.")
-            candidates = []
+            physical_candidates = [
+                (target_index, physical)
+                for target_index, logical in enumerate(item.get("targets", []))
+                for physical in _physical_target_views(logical)
+            ]
             target_id = edit.get("target_id")
-            if isinstance(target_id, str) and target_id:
-                for target_index, logical in enumerate(item.get("targets", [])):
-                    for physical in _physical_target_views(logical):
-                        if physical.get("target_id") == target_id:
-                            candidates.append((target_index, physical))
+            candidates = [
+                (target_index, physical)
+                for target_index, physical in physical_candidates
+                if isinstance(target_id, str) and target_id
+                and physical.get("target_id") == target_id
+            ]
+            operation_id = edit.get("operation_id")
+            if operation_id:
+                operation_matches = [
+                    row for row in (candidates or physical_candidates)
+                    if row[1].get("operation_id") == operation_id
+                ]
+                if operation_matches:
+                    candidates = operation_matches
+                elif candidates:
+                    # A target ID that points at a different typed operation is
+                    # an identity mismatch, not a reason to fall back to fuzzy matching.
+                    candidates = []
+            if len(candidates) > 1:
+                exact_matches = [
+                    row for row in candidates
+                    if row[1].get("find") == edit.get("find")
+                    and row[1].get("replace") == edit.get("replace")
+                    and row[1].get("part", "word/document.xml") == edit.get("part", "word/document.xml")
+                    and row[1].get("p_idx") == edit.get("p_idx")
+                ]
+                if exact_matches:
+                    candidates = exact_matches
             if not candidates:
-                for target_index, logical in enumerate(item.get("targets", [])):
-                    for physical in _physical_target_views(logical):
-                        same_id = bool(edit.get("operation_id")) and physical.get("operation_id") == edit.get("operation_id")
-                        same_legacy = (
-                            not edit.get("operation_id") and physical.get("find") == edit.get("find")
-                            and physical.get("replace") == edit.get("replace")
-                            and physical.get("part", "word/document.xml") == edit.get("part", "word/document.xml")
-                            and physical.get("p_idx") == edit.get("p_idx")
-                        )
-                        if same_id or same_legacy:
-                            candidates.append((target_index, physical))
+                for target_index, physical in physical_candidates:
+                    same_id = bool(operation_id) and physical.get("operation_id") == operation_id
+                    same_legacy = (
+                        not operation_id and physical.get("find") == edit.get("find")
+                        and physical.get("replace") == edit.get("replace")
+                        and physical.get("part", "word/document.xml") == edit.get("part", "word/document.xml")
+                        and physical.get("p_idx") == edit.get("p_idx")
+                    )
+                    if same_id or same_legacy:
+                        candidates.append((target_index, physical))
             if len(candidates) != 1:
                 raise ValueError(
                     f"Preflight target mapping ambiguous: revision_item_id={item_id} "
@@ -3113,7 +3139,28 @@ def _preflight_verify_prepared_formats(
             if not format_expected:
                 continue
             part = safe_part(str(edit.get("part", "word/document.xml")))
-            p_idx = result.get("p_idx", edit.get("p_idx"))
+            # Source coordinates are bound to the original DOCX. Prepared
+            # result coordinates point into the evolving output document and
+            # can differ after paragraph insertions.
+            source_p_idx = edit.get("p_idx", result.get("p_idx"))
+            output_p_idx = result.get("p_idx", source_p_idx)
+            if (
+                isinstance(output_p_idx, int) and not isinstance(output_p_idx, bool)
+                and output_p_idx >= 0
+            ):
+                # Later insert_paragraph operations may shift an earlier target
+                # in the final prepared package. Their final indices are fixed
+                # after all edits, so account only for insertions that happened
+                # after this operation and now precede its output paragraph.
+                for later_index, later_result in enumerate(results):
+                    if later_index <= edit_index or later_result.get("action") != "insert_paragraph":
+                        continue
+                    inserted_p_idx = later_result.get("inserted_p_idx")
+                    if (
+                        isinstance(inserted_p_idx, int) and not isinstance(inserted_p_idx, bool)
+                        and inserted_p_idx <= output_p_idx
+                    ):
+                        output_p_idx += 1
             try:
                 parsed = []
                 for payload in (source_bytes, marked_bytes, clean_bytes):
@@ -3121,7 +3168,19 @@ def _preflight_verify_prepared_formats(
                         parsed.append(parse_xml(archive.read(part)))
                 selector = ".//w:body//w:p" if part == "word/document.xml" else ".//w:p"
                 para_sets = [root.findall(selector, NS) for root in parsed]
-                source_para, marked_para, clean_para = para_sets[0][p_idx], para_sets[1][p_idx], para_sets[2][p_idx]
+                if (
+                    not isinstance(source_p_idx, int) or isinstance(source_p_idx, bool)
+                    or source_p_idx < 0 or source_p_idx >= len(para_sets[0])
+                    or not isinstance(output_p_idx, int) or isinstance(output_p_idx, bool)
+                    or output_p_idx < 0 or output_p_idx >= len(para_sets[1])
+                    or output_p_idx >= len(para_sets[2])
+                ):
+                    raise IndexError(
+                        f"source_p_idx={source_p_idx!r}, output_p_idx={output_p_idx!r} is outside preview paragraph ranges"
+                    )
+                source_para = para_sets[0][source_p_idx]
+                marked_para = para_sets[1][output_p_idx]
+                clean_para = para_sets[2][output_p_idx]
             except (OSError, KeyError, IndexError, ValueError, zipfile.BadZipFile, ET.XMLSyntaxError) as exc:
                 raise ValueError(f"Preflight cannot parse prepared format preview for revision_item_id={item_id} target_index={target_index}: {exc}") from exc
             ops = scoped_ops

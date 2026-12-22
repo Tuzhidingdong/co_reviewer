@@ -51,7 +51,8 @@ class PreflightFormatConflictTests(unittest.TestCase):
         # Map the replacement to the baseline source Run instead; the full
         # Preflight -> Apply -> independent Verify chain must now pass.
         target["replacement_format_map"] = [
-            {"replacement_start":0,"replacement_end":len("gamma delta"),"source_offset":0},
+            {"replacement_start":0,"replacement_end":6,"source_offset":0},
+            {"replacement_start":6,"replacement_end":len("gamma delta"),"source_offset":0},
         ]
         preflight = cli.preflight_plan(plan)
         self.assertTrue(preflight["passed"])
