@@ -18,16 +18,28 @@ def q(local):
     return f"{{{W}}}{local}"
 
 
-def make_docx(path: Path, text: str, *, italic: bool = False) -> None:
+def make_docx_runs(path: Path, paragraphs: list[list[tuple[str, dict]]]) -> None:
     root = ET.Element(q("document"))
     body = ET.SubElement(root, q("body"))
-    paragraph = ET.SubElement(body, q("p"))
-    run = ET.SubElement(paragraph, q("r"))
-    if italic:
-        rpr = ET.SubElement(run, q("rPr"))
-        ET.SubElement(rpr, q("i"))
-    text_node = ET.SubElement(run, q("t"))
-    text_node.text = text
+    for paragraph_runs in paragraphs:
+        paragraph = ET.SubElement(body, q("p"))
+        for value, properties in paragraph_runs:
+            run = ET.SubElement(paragraph, q("r"))
+            if properties:
+                rpr = ET.SubElement(run, q("rPr"))
+                for property_name, tag in (
+                    ("bold", "b"),
+                    ("italic", "i"),
+                    ("strike", "strike"),
+                    ("dstrike", "dstrike"),
+                    ("underline", "u"),
+                ):
+                    if properties.get(property_name):
+                        ET.SubElement(rpr, q(tag))
+                vertical = properties.get("vertAlign")
+                if vertical:
+                    ET.SubElement(rpr, q("vertAlign")).set(q("val"), vertical)
+            ET.SubElement(run, q("t")).text = value
     ET.SubElement(body, q("sectPr"))
     members = {
         "[Content_Types].xml": (
@@ -43,6 +55,11 @@ def make_docx(path: Path, text: str, *, italic: bool = False) -> None:
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
         for name, value in members.items():
             archive.writestr(name, value)
+
+
+def make_docx(path: Path, text: str, *, italic: bool = False) -> None:
+    make_docx_runs(path, [[(text, {"italic": True} if italic else {})]])
+
 
 
 class MarkupAuditTests(unittest.TestCase):
@@ -83,8 +100,13 @@ class MarkupAuditTests(unittest.TestCase):
     def _classified_candidates(self, manifest):
         for item in manifest["candidates"]:
             item["classification"] = "formatting_syntax"
-            item["expected_visible_text"] = "omega"
+            item["expected_visible_text"] = item.get("payload") or "omega"
             item["expected_format"] = {"italic": True}
+            if item["scope"] == "instruction":
+                item["target_ref"] = {
+                    "revision_item_id": "REV-OMEGA",
+                    "target_index": 0,
+                }
         return manifest
 
     def test_scan_detects_markup_candidates_without_rejecting_raw_characters(self):
@@ -167,6 +189,216 @@ class MarkupAuditTests(unittest.TestCase):
                 item["expected_format"] = {}
         report = finalize_markup_audit(manifest, self.instruction, self.plan_file)
         self.assertTrue(report["gate_passed"])
+
+    def test_compiled_plan_binds_instruction_markup_after_delimiters_are_stripped(self):
+        self.instruction.write_text(
+            "The revision instruction requires *in situ* and H~2~O notation.",
+            encoding="utf-8",
+        )
+        runs = [[
+            ("The reaction proceeded ", {}),
+            ("in situ", {"italic": True}),
+            (" with H", {}),
+            ("2", {"vertAlign": "subscript"}),
+            ("O under the selected conditions.", {}),
+        ]]
+        make_docx_runs(self.marked, runs)
+        make_docx_runs(self.clean, runs)
+        self.plan = {
+            "revision_items": [{
+                "id": "REV-COMPILED",
+                "targets": [{
+                    "document": "Manuscript",
+                    "part": "word/document.xml",
+                    "output_file": str(self.marked.resolve()),
+                    "paragraph_anchor": "p000001",
+                    "find": "The previous reaction sentence.",
+                    "replace": "The reaction proceeded in situ with H2O under the selected conditions.",
+                    "format_operations": [
+                        {"find": "in situ", "replace": "in situ", "properties": {"italic": True}},
+                        {"find": "2", "replace": "2", "properties": {"vertAlign": "subscript"}},
+                    ],
+                }],
+            }],
+        }
+        self.plan_file.write_text(json.dumps(self.plan), encoding="utf-8")
+        manifest = scan_markup_audit(self.instruction, self.plan_file, self.documents)
+
+        instruction_candidates = [
+            item for item in manifest["candidates"] if item["scope"] == "instruction"
+        ]
+        self.assertEqual({item["exact_token"] for item in instruction_candidates}, {"*in situ*", "~2~"})
+        for item in instruction_candidates:
+            item["classification"] = "formatting_syntax"
+            item["expected_visible_text"] = item["payload"]
+            item["target_ref"] = {"revision_item_id": "REV-COMPILED", "target_index": 0}
+            item["expected_format"] = (
+                {"italic": True} if item["exact_token"] == "*in situ*"
+                else {"vertAlign": "subscript"}
+            )
+
+        report = finalize_markup_audit(manifest, self.instruction, self.plan_file)
+        self.assertTrue(report["gate_passed"], report)
+        self.assertEqual(report["failed"], 0)
+        self.assertEqual(report["unresolved"], 0)
+        self.assertEqual(report["passed"], 2)
+
+    def test_short_tokens_are_located_inside_the_explicit_target_paragraph(self):
+        self.instruction.write_text(
+            "Use native typography for ~2~ and *in situ* in the target paragraph.",
+            encoding="utf-8",
+        )
+        target_runs = [
+            ("At ", {}),
+            ("2", {"vertAlign": "subscript"}),
+            (" equivalents we tested the catalyst ", {}),
+            ("in situ", {"italic": True}),
+            ("; a control value of 2 was recorded.", {}),
+        ]
+        paragraphs = [
+            [("The earlier 2-unit trial occurred in situ.", {})],
+            target_runs,
+            [("A later 2-unit sample also reacted in situ.", {})],
+        ]
+        make_docx_runs(self.marked, paragraphs)
+        make_docx_runs(self.clean, paragraphs)
+        self.plan = {
+            "revision_items": [{
+                "id": "REV-SHORT-TOKENS",
+                "targets": [{
+                    "document": "Manuscript",
+                    "part": "word/document.xml",
+                    "output_file": str(self.marked.resolve()),
+                    "paragraph_anchor": "p000002",
+                    "find": "An earlier description.",
+                    "replace": "At ~2~ equivalents we tested the catalyst *in situ*; a control value of 2 was recorded.",
+                }],
+            }],
+        }
+        self.plan_file.write_text(json.dumps(self.plan), encoding="utf-8")
+        manifest = scan_markup_audit(self.instruction, self.plan_file, self.documents)
+
+        for item in manifest["candidates"]:
+            item["classification"] = "formatting_syntax"
+            item["expected_visible_text"] = item["payload"]
+            item["expected_format"] = (
+                {"vertAlign": "subscript"} if item["exact_token"] == "~2~"
+                else {"italic": True}
+            )
+            if item["scope"] == "instruction":
+                item["target_ref"] = {
+                    "revision_item_id": "REV-SHORT-TOKENS",
+                    "target_index": 0,
+                }
+            if item["exact_token"] == "~2~":
+                item["context_before"] = "At "
+
+        report = finalize_markup_audit(manifest, self.instruction, self.plan_file)
+        self.assertTrue(report["gate_passed"], report)
+        self.assertEqual(report["failed"], 0)
+        checked = [
+            row for item in report["candidates"]
+            for row in item.get("observed_outputs", [])
+        ]
+        self.assertTrue(checked)
+        self.assertEqual({row["paragraph_anchor"] for row in checked}, {"p000002"})
+
+    def test_instruction_only_heading_is_confirmed_but_docx_residue_fails_closed(self):
+        self.instruction.write_text(
+            "**Comment 1** is an instruction heading and must not enter the manuscript.",
+            encoding="utf-8",
+        )
+        self.plan = {"revision_items": []}
+        self.plan_file.write_text(json.dumps(self.plan), encoding="utf-8")
+        make_docx(self.marked, "The manuscript body contains the requested revision.")
+        make_docx(self.clean, "The manuscript body contains the requested revision.")
+
+        manifest = scan_markup_audit(self.instruction, self.plan_file, self.documents)
+        instruction_candidate = next(
+            item for item in manifest["candidates"] if item["scope"] == "instruction"
+        )
+        instruction_candidate.update({
+            "classification": "instruction_only",
+            "confirmation": {
+                "confirmed": True,
+                "by": "agent",
+                "note": "Reviewer-heading text is instruction metadata, not DOCX content.",
+            },
+        })
+        report = finalize_markup_audit(manifest, self.instruction, self.plan_file)
+        self.assertTrue(report["gate_passed"], report)
+
+        make_docx(self.marked, "The manuscript still contains **Comment 1** in its body.")
+        make_docx(self.clean, "The manuscript still contains **Comment 1** in its body.")
+        residual_manifest = scan_markup_audit(
+            self.instruction, self.plan_file, self.documents
+        )
+        for item in residual_manifest["candidates"]:
+            if item["scope"] == "instruction":
+                item.update({
+                    "classification": "instruction_only",
+                    "confirmation": {
+                        "confirmed": True,
+                        "by": "agent",
+                        "note": "Reviewer-heading text is instruction metadata, not DOCX content.",
+                    },
+                })
+            elif item["scope"] == "docx":
+                item.update({
+                    "classification": "formatting_syntax",
+                    "expected_visible_text": item["payload"],
+                    "expected_format": {"bold": True},
+                })
+        blocked = finalize_markup_audit(
+            residual_manifest, self.instruction, self.plan_file
+        )
+        self.assertFalse(blocked["gate_passed"])
+        self.assertGreater(blocked["failed"], 0)
+        self.assertTrue(any(
+            item["scope"] == "docx" and item["result"] == "failed"
+            for item in blocked["candidates"]
+        ))
+
+    def test_plan_find_old_markup_is_not_required_in_the_delivered_docx(self):
+        self.instruction.write_text(
+            "Replace the obsolete expression with the correctly formatted formula.",
+            encoding="utf-8",
+        )
+        make_docx_runs(self.marked, [[
+            ("The revised formula is H", {}),
+            ("2", {"vertAlign": "subscript"}),
+            ("O.", {}),
+        ]])
+        make_docx_runs(self.clean, [[
+            ("The revised formula is H", {}),
+            ("2", {"vertAlign": "subscript"}),
+            ("O.", {}),
+        ]])
+        self.plan = {
+            "revision_items": [{
+                "id": "REV-OLD-FORMULA",
+                "targets": [{
+                    "document": "Manuscript",
+                    "part": "word/document.xml",
+                    "output_file": str(self.marked.resolve()),
+                    "paragraph_anchor": "p000001",
+                    "find": "obsolete H~2~O notation",
+                    "replace": "H2O",
+                }],
+            }],
+        }
+        self.plan_file.write_text(json.dumps(self.plan), encoding="utf-8")
+        manifest = scan_markup_audit(self.instruction, self.plan_file, self.documents)
+        old_markup = [
+            item for item in manifest["candidates"] if item["scope"] == "plan_find"
+        ]
+        self.assertEqual([item["exact_token"] for item in old_markup], ["~2~"])
+        old_markup[0]["classification"] = "formatting_syntax"
+        report = finalize_markup_audit(manifest, self.instruction, self.plan_file)
+        self.assertTrue(report["gate_passed"], report)
+        self.assertEqual(report["failed"], 0)
+        self.assertEqual(report["unresolved"], 0)
+        self.assertEqual(old_markup[0]["exact_token"], "~2~")
 
     def test_cli_scan_and_finalize_commands_are_registered(self):
         scan_args = cli.build_parser().parse_args([
