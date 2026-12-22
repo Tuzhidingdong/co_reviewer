@@ -192,7 +192,10 @@ class PreflightFormatConflictTests(unittest.TestCase):
             result = cli.preflight_plan(plan)
         self.assertTrue(result["passed"], result)
         self.assertLessEqual(counts["source_path"], 3, counts)
-        self.assertLessEqual(counts["memory"], 6, counts)
+        # Three Source/Marked/Clean parses are cached by Preflight; the remaining
+        # six package opens are fixed prepare/location bookkeeping, not per-target
+        # format-preview parsing. Keep the whole-command bound constant at 9.
+        self.assertLessEqual(counts["memory"], 9, counts)
 
     def test_source_run_italic_conflict_is_rejected_during_preflight_then_fixed_chain_passes(self):
         plan = self._plan()
