@@ -37,6 +37,7 @@ from co_reviewer.document_engine import (
     reliable_replacement_flags, mapped_script_alignments,
     _direct_format_flags, _applicable_format_flags,
     authorized_ranges_from_format_operations,
+    validate_replacement_format_map_in_paragraph,
 )
 from co_reviewer.identity import (
     sha256_file, canonical_fingerprint, revision_targets_fingerprint,
@@ -2993,7 +2994,7 @@ def _preflight_reject_mapped_format_conflicts(
     replacement, find = target.get("replace"), target.get("find")
     format_map = target.get("replacement_format_map")
     operations = _scoped_format_operations(plan, revision_item_id, target_index, target)
-    assigned = _preflight_check_operation_conflicts(
+    _preflight_check_operation_conflicts(
         revision_item_id, target_index, target, operations,
         replacement if isinstance(replacement, str) else "",
     )
@@ -3002,57 +3003,59 @@ def _preflight_reject_mapped_format_conflicts(
     part = safe_part(str(target.get("part", "word/document.xml")))
     p_idx, input_file = target.get("p_idx"), target.get("input_file")
     if not isinstance(input_file, str) or not input_file or not isinstance(p_idx, int) or isinstance(p_idx, bool):
-        raise ValueError(f"PREFLIGHT_FORMAT_CONFLICT: revision_item_id={revision_item_id} target_index={target_index} replacement_format_map needs input_file and exact zero-based p_idx.")
+        raise ValueError(
+            f"PREFLIGHT_FORMAT_CONFLICT: revision_item_id={revision_item_id} "
+            f"target_index={target_index} replacement_format_map requires input_file and exact zero-based p_idx."
+        )
     try:
         with zipfile.ZipFile(Path(input_file).expanduser(), "r") as archive:
             root = parse_xml(archive.read(part))
-        paras = root.findall(".//w:body//w:p", NS) if part == "word/document.xml" else root.findall(".//w:p", NS)
-        para = paras[p_idx]
-        spans, cursor = [], 0
-        for child in para:
-            if child.tag != qn("r"):
-                continue
-            value = run_plain_text(child)
-            if value is None:
-                raise ValueError("complex Run structure")
-            if value:
-                spans.append((cursor, cursor + len(value), value, child))
-                cursor += len(value)
-        if cursor != len(visible_text(para)):
-            raise ValueError("ordinary Run text does not cover the paragraph")
-    except (OSError, KeyError, IndexError, ValueError, zipfile.BadZipFile, ET.XMLSyntaxError) as exc:
-        raise ValueError(f"PREFLIGHT_FORMAT_CONFLICT: cannot resolve source Run properties for revision_item_id={revision_item_id} target_index={target_index} p_idx={p_idx}: {exc}") from exc
-    errors = []
-    for segment in format_map:
-        if not isinstance(segment, Mapping):
-            continue
-        start = segment.get("replacement_start", segment.get("start"))
-        end = segment.get("replacement_end", segment.get("end"))
-        src = segment.get("source_offset")
-        if not all(isinstance(v, int) and not isinstance(v, bool) for v in (start, end, src)):
-            continue
-        for dst in range(max(0, start), min(len(replacement), end)):
-            source_offset = src + dst - start
-            source_run = next((r for r in spans if r[0] <= source_offset < r[1]), None)
-            if source_run is None:
-                continue
-            flags = _applicable_format_flags(source_run[3], source_run[2])
-            expected = {"i": "i" in flags, "b": "b" in flags,
-                        "vertAlign": next((x for x in ("superscript", "subscript") if x in flags), "baseline")}
-            for (position, prop), (wanted, op_index) in assigned.items():
-                if position != dst or prop not in expected:
+        paragraphs = root.findall(".//w:body//w:p", NS) if part == "word/document.xml" else root.findall(".//w:p", NS)
+        paragraph = paragraphs[p_idx]
+        script_authorized = any(
+            isinstance(operation.get("properties"), Mapping)
+            and operation["properties"].get("vertAlign") in {"baseline", "superscript", "subscript"}
+            for operation in operations
+        )
+        if not script_authorized:
+            for character in replacement:
+                try:
+                    if _script_character(character):
+                        script_authorized = True
+                        break
+                except ValueError:
                     continue
-                actual = bool(wanted) if prop in {"i", "b"} else (wanted or "baseline")
-                if expected[prop] != actual:
-                    property_label = {"i": "italic", "b": "bold", "vertAlign": "vertAlign"}[prop]
-                    errors.append(
-                        f"revision_item_id={revision_item_id} target_index={target_index} "
-                        f"character_offset={dst} property={property_label} expected_source_run={expected[prop]!r} "
-                        f"explicit_format_operation={wanted!r} operation_index={op_index}; repair the exact "
-                        "replacement_format_map segment or use one separately scoped explicit format_operations target."
-                    )
-    if errors:
-        raise ValueError("PREFLIGHT_FORMAT_CONFLICT: " + "; ".join(errors[:12]))
+        authorized_ranges = authorized_ranges_from_format_operations(operations, replacement)
+        validate_replacement_format_map_in_paragraph(
+            paragraph, find, replacement, format_map,
+            allow_script_inheritance=script_authorized,
+            authorized_ranges=authorized_ranges,
+        )
+    except (OSError, KeyError, IndexError, ValueError, zipfile.BadZipFile, ET.XMLSyntaxError) as exc:
+        detail = str(exc)
+        match = re.search(
+            r"segment \[(\d+),(\d+)\) maps to source offset (\d+) whose Run carries ([^;]+)",
+            detail,
+        )
+        if match:
+            start, end, source_offset, inherited = match.groups()
+            inherited_names = [
+                {"i": "italic", "b": "bold", "iCs": "complex-script italic", "bCs": "complex-script bold"}.get(
+                    flag.strip(), flag.strip()
+                )
+                for flag in inherited.split(",")
+            ]
+            detail = (
+                f"character_offset=[{start},{end}) source_offset={source_offset} "
+                f"expected_from_exact_character_correspondence=baseline "
+                f"source_run_inherited={inherited_names}; {detail}"
+            )
+        raise ValueError(
+            f"PREFLIGHT_FORMAT_CONFLICT: revision_item_id={revision_item_id} "
+            f"target_index={target_index}; {detail}; refine the exact replacement_format_map "
+            "segment, or add an explicitly authorized scoped FormatChange only for the intended characters."
+        ) from exc
+
 
 
 def _preflight_verify_prepared_formats(
@@ -3077,20 +3080,38 @@ def _preflight_verify_prepared_formats(
             if item is None:
                 raise ValueError(f"Preflight cannot resolve revision_item_id={item_id}.")
             candidates = []
-            for target_index, logical in enumerate(item.get("targets", [])):
-                for physical in _physical_target_views(logical):
-                    same_id = bool(edit.get("operation_id")) and physical.get("operation_id") == edit.get("operation_id")
-                    same_legacy = (
-                        not edit.get("operation_id") and physical.get("find") == edit.get("find")
-                        and physical.get("replace") == edit.get("replace")
-                        and physical.get("part", "word/document.xml") == edit.get("part", "word/document.xml")
-                        and physical.get("p_idx") == edit.get("p_idx")
-                    )
-                    if same_id or same_legacy:
-                        candidates.append((target_index, physical))
+            target_id = edit.get("target_id")
+            if isinstance(target_id, str) and target_id:
+                for target_index, logical in enumerate(item.get("targets", [])):
+                    for physical in _physical_target_views(logical):
+                        if physical.get("target_id") == target_id:
+                            candidates.append((target_index, physical))
+            if not candidates:
+                for target_index, logical in enumerate(item.get("targets", [])):
+                    for physical in _physical_target_views(logical):
+                        same_id = bool(edit.get("operation_id")) and physical.get("operation_id") == edit.get("operation_id")
+                        same_legacy = (
+                            not edit.get("operation_id") and physical.get("find") == edit.get("find")
+                            and physical.get("replace") == edit.get("replace")
+                            and physical.get("part", "word/document.xml") == edit.get("part", "word/document.xml")
+                            and physical.get("p_idx") == edit.get("p_idx")
+                        )
+                        if same_id or same_legacy:
+                            candidates.append((target_index, physical))
             if len(candidates) != 1:
-                raise ValueError(f"Preflight target mapping ambiguous: revision_item_id={item_id}.")
+                raise ValueError(
+                    f"Preflight target mapping ambiguous: revision_item_id={item_id} "
+                    f"target_id={target_id!r} operation_id={edit.get('operation_id')!r}."
+                )
             target_index, physical = candidates[0]
+            scoped_ops = _scoped_format_operations(plan, item_id, target_index, physical)
+            format_expected = bool(
+                physical.get("replacement_format_map")
+                or scoped_ops
+                or physical.get("format_operation_contract")
+            )
+            if not format_expected:
+                continue
             part = safe_part(str(edit.get("part", "word/document.xml")))
             p_idx = result.get("p_idx", edit.get("p_idx"))
             try:
@@ -3103,7 +3124,7 @@ def _preflight_verify_prepared_formats(
                 source_para, marked_para, clean_para = para_sets[0][p_idx], para_sets[1][p_idx], para_sets[2][p_idx]
             except (OSError, KeyError, IndexError, ValueError, zipfile.BadZipFile, ET.XMLSyntaxError) as exc:
                 raise ValueError(f"Preflight cannot parse prepared format preview for revision_item_id={item_id} target_index={target_index}: {exc}") from exc
-            ops = _scoped_format_operations(plan, item_id, target_index, physical)
+            ops = scoped_ops
             char_check = verify_character_format_integrity(source_para, marked_para, clean_para, edit, authorized_format_operations=ops)
             script_source = _linked_script_source_target(plan, item_id, target_index, physical)
             script_target = dict(edit)

@@ -30,29 +30,29 @@ class PreflightFormatConflictTests(unittest.TestCase):
             _format_segments_from_ops(ops, "abcd")
 
     def _plan(self):
-        make_styled_docx(self.source, [[("left ", {}), ("marker", {"i": True}), (" right", {})]])
+        make_styled_docx(self.source, [[("alpha ", {}), ("beta", {"i": True}), (" tail", {})]])
         return compile_revision_plan({
             "documents":{"Manuscript":{"input_file":str(self.source),"output_file":str(self.output)}},
             "intents":[{"id":"REV-ITALIC-MAP","doc_role":"Manuscript",
-                        "find":"marker","replace":"update",
-                        "replacement_format_map":[
-                            {"replacement_start":0,"replacement_end":6,"source_offset":5}],
-                        "format_intent":None,"intent":"Replace a neutral source token."}]
+                        "find":"alpha beta","replace":"gamma delta",
+                        "intent":"Replace a neutral source phrase."}]
         })
 
     def test_source_run_italic_conflict_is_rejected_during_preflight_then_fixed_chain_passes(self):
         plan = self._plan()
         target = plan["revision_items"][0]["targets"][0]
-        target["format_operations"] = [{
-            "find":"update","properties":{"i":False},
-            "scope_find":"update","scope_offset":0,
-        }]
-        with self.assertRaisesRegex(ValueError, "PREFLIGHT_FORMAT_CONFLICT.*revision_item_id=REV-ITALIC-MAP"):
+        # Deliberately map newly inserted replacement text onto the local italic
+        # source Run. Preflight must catch the unauthorized italic inheritance.
+        target["replacement_format_map"] = [
+            {"replacement_start":0,"replacement_end":len("gamma delta"),"source_offset":6},
+        ]
+        with self.assertRaisesRegex(ValueError, "PREFLIGHT_FORMAT_CONFLICT.*revision_item_id=REV-ITALIC-MAP.*italic"):
             cli.preflight_plan(plan)
-        target["format_operations"] = [{
-            "find":"update","properties":{"i":True},
-            "scope_find":"update","scope_offset":0,
-        }]
+        # Map the replacement to the baseline source Run instead; the full
+        # Preflight -> Apply -> independent Verify chain must now pass.
+        target["replacement_format_map"] = [
+            {"replacement_start":0,"replacement_end":len("gamma delta"),"source_offset":0},
+        ]
         preflight = cli.preflight_plan(plan)
         self.assertTrue(preflight["passed"])
         plan_path = self.root / "plan.json"
