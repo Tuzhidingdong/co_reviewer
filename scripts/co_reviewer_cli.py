@@ -3082,10 +3082,14 @@ def _preflight_verify_prepared_formats(
         marked_bytes = prepared_entry.get("payload")
         if not isinstance(marked_bytes, bytes):
             raise ValueError("Preflight prepared DOCX bytes are missing.")
-        clean_bytes = accepted_view_docx_bytes(marked_bytes)
+        # Apply strips Word comment package data before writing the Marked
+        # delivery. Preview the exact same Marked representation before deriving
+        # its accepted Clean view, so Preflight and Verify audit equivalent bytes.
+        delivery_marked_bytes, _comment_hygiene = strip_docx_comments_bytes(marked_bytes)
+        clean_bytes = accepted_view_docx_bytes(delivery_marked_bytes)
         payloads = {
             "source": source_bytes,
-            "marked": marked_bytes,
+            "marked": delivery_marked_bytes,
             "clean": clean_bytes,
         }
         paragraph_cache: dict[tuple[str, str], tuple[ET.Element, ...]] = {}
@@ -3263,6 +3267,10 @@ def _preflight_verify_prepared_formats(
             for field in ("find", "replace", "replacement_format_map"):
                 if field in script_source:
                     script_target[field] = script_source.get(field)
+            # Match verify_apply_report: script integrity receives only the
+            # target-scoped operation set (including explicitly linked targets).
+            # The broader character_ops compatibility aggregation is reserved for
+            # verify_character_format_integrity on both paths.
             script_check = verify_script_integrity(
                 source_para, marked_para, clean_para, script_target,
                 authorized_format_operations=scoped_ops,
@@ -3386,6 +3394,7 @@ def preflight_plan(plan: dict[str, Any], author: str = "Co_Reviewer Preflight") 
                     "supersedes_target_ids": list(physical.get("supersedes_target_ids", [])),
                     "repair_class": physical.get("repair_class"),
                     "document": physical["document"], "location": physical.get("location", ""),
+                    "location_phrase": physical.get("location_phrase"),
                     "operation_id": physical.get("operation_id"),
                     "source_comment_ids": list(physical.get("source_comment_ids", [])),
                     "instruction_requirement_ids": list(physical.get("instruction_requirement_ids", [])),
@@ -3406,16 +3415,15 @@ def preflight_plan(plan: dict[str, Any], author: str = "Co_Reviewer Preflight") 
                     "source_sha256": physical.get("source_sha256") or _cached_sha256(physical["input_file"], source_hash_cache),
                 }
                 scoped_ops = _scoped_format_operations(plan, item["id"], target_index, physical)
-                if scoped_ops:
-                    edit["verification_format_operations"] = scoped_ops
+                # Keep Pass-1 preparation inputs aligned with Apply. In
+                # particular, do not pass a Pass-2-only script alignment map:
+                # prepare_document derives source-script correspondence from
+                # replacement_format_map, then executes the authorized Pass-2
+                # FormatChanges. A sparse override here would baseline unrelated
+                # mapped source-script Runs that Apply correctly preserves.
                 edit["authorized_ranges"] = authorized_ranges_from_format_operations(
                     scoped_ops, str(physical.get("replace", ""))
                 )
-                scoped_alignments = _scoped_script_alignments(
-                    scoped_ops, replacement=str(physical.get("replace", ""))
-                )
-                if scoped_alignments:
-                    edit["script_alignments"] = scoped_alignments
                 if "p_idx" in physical:
                     edit["p_idx"] = physical["p_idx"]
                 grouped[(physical["input_file"], physical["output_file"])].append(edit)
