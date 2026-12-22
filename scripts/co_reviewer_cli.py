@@ -6472,7 +6472,7 @@ def inspect_runs_report(docx_path: str | Path, *, part: str = "word/document.xml
             if left >= right:
                 continue
             segments.append({"find_start":left-start,"find_end":right-start,
-                "source_offset":left,"source_run_start":run["start"],"source_run_end":run["end"],
+                "source_offset":left-start,"paragraph_offset":left,"source_run_start":run["start"],"source_run_end":run["end"],
                 "text":paragraph_text[left:right],"run_index":run["run_index"],
                 "direct_properties":run["direct_properties"],
                 "has_complex_or_non_text_structure":run["has_complex_or_non_text_structure"]})

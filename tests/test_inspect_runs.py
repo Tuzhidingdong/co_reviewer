@@ -2,6 +2,7 @@
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -32,8 +33,27 @@ class InspectRunsTests(unittest.TestCase):
         self.assertEqual(report["runs"][3]["direct_properties"]["vertAlign"],"superscript")
         mapping = report["find_mapping"]
         self.assertEqual((mapping["find_start"],mapping["find_end"]),(2,6))
-        self.assertEqual([(s["find_start"],s["find_end"],s["source_offset"])
-                          for s in mapping["segments"]],[(0,2,2),(2,3,4),(3,4,5)])
+        self.assertEqual([
+            (s["find_start"],s["find_end"],s["source_offset"],s["paragraph_offset"])
+            for s in mapping["segments"]
+        ],[(0,2,0,2),(2,3,2,4),(3,4,3,5)])
+
+    def test_find_source_offsets_reuse_replacement_format_map(self):
+        report = cli.inspect_runs_report(self.path,paragraph="p000001",find="cd23")
+        format_map = [
+            {
+                "replacement_start": segment["find_start"],
+                "replacement_end": segment["find_end"],
+                "source_offset": segment["source_offset"],
+            }
+            for segment in report["find_mapping"]["segments"]
+        ]
+        with zipfile.ZipFile(self.path) as archive:
+            root = cli.parse_xml(archive.read("word/document.xml"))
+        paragraph = root.find(".//w:p", cli.NS)
+        cli.validate_replacement_format_map_in_paragraph(
+            paragraph, "cd23", "cd23", format_map
+        )
 
     def test_cli_parser_registers_read_only_command(self):
         args = cli.build_parser().parse_args([
