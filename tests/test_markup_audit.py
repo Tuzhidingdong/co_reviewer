@@ -104,6 +104,15 @@ class MarkupAuditTests(unittest.TestCase):
         manifest = self._classified_candidates(
             scan_markup_audit(self.instruction, self.plan_file, self.documents)
         )
+        plan_replace = next(
+            item for item in manifest["candidates"] if item["scope"] == "plan_replace"
+        )
+        self.assertEqual(len(plan_replace["observed_outputs"]), 2)
+        self.assertTrue(all(
+            segment["properties"]["italic"]
+            for row in plan_replace["observed_outputs"]
+            for segment in row["observed_format"]
+        ))
         report = finalize_markup_audit(manifest, self.instruction, self.plan_file)
         self.assertTrue(report["gate_passed"])
         self.assertEqual(report["failed"], 0)

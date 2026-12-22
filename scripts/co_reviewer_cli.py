@@ -12205,6 +12205,8 @@ def cmd_scan_markup_audit(args):
     documents = _parse_markup_audit_documents(args.document)
     report = scan_markup_audit(args.instructions, args.plan, documents)
     output = Path(args.out).expanduser().resolve()
+    if output.exists():
+        raise ValueError(f"Refusing to overwrite existing markup candidate manifest: {output}")
     write_json_report(output, report)
     print(
         f"[MARKUP AUDIT SCAN] candidates={report['total']} "
@@ -12219,6 +12221,8 @@ def cmd_finalize_markup_audit(args):
 
     report = finalize_markup_audit(args.candidates, args.instructions, args.plan)
     output = Path(args.out).expanduser().resolve()
+    if output.exists():
+        raise ValueError(f"Refusing to overwrite existing final markup audit report: {output}")
     write_json_report(output, report)
     print(
         f"[MARKUP AUDIT] total={report['total']} passed={report['passed']} "

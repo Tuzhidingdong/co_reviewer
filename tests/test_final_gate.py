@@ -395,6 +395,16 @@ class FinalGateTests(unittest.TestCase):
         self.assertEqual(report["verdict"], "BLOCKED")
         self.assertTrue(any("plan_sha256" in item for item in report["markup_audit"]["errors"]))
 
+    def test_final_gate_blocks_classified_candidate_manifest_hash_tampering(self):
+        audit = dict(self.markup_audit)
+        audit["candidate_manifest_sha256"] = "0" * 64
+        report = self._evaluate_with_markup_gate(report=audit)
+        self.assertEqual(report["verdict"], "BLOCKED")
+        self.assertTrue(any(
+            "candidate manifest SHA-256 mismatch" in item
+            for item in report["markup_audit"]["errors"]
+        ))
+
     def test_final_gate_blocks_markup_audit_failed_candidates(self):
         audit = dict(self.markup_audit)
         audit.update({

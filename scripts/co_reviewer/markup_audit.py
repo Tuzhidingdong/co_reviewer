@@ -549,6 +549,49 @@ def _inventory(
         item for item in candidates
         if item["scope"] in {"plan_find", "plan_replace"}
     ]
+    # Enrich Plan operand candidates with what the independent XML reader sees
+    # in the currently delivered output(s). These are observations only; semantic
+    # classification remains unresolved until the Agent supplies it.
+    for candidate in plan_candidates:
+        target = candidate.get("target_identity") or {}
+        output_file = target.get("output_file")
+        if not output_file:
+            candidate["observed_outputs"] = []
+            continue
+        direct = [item for item in doc_meta if item["path"] == output_file]
+        if not direct:
+            candidate["observed_outputs"] = []
+            continue
+        group = _document_group(str(direct[0]["role"]))
+        output_docs = [
+            item for item in doc_meta
+            if _document_group(str(item["role"])) == group
+        ] or direct
+        payload = str(candidate.get("payload") or "")
+        observations = []
+        if payload:
+            for doc in output_docs:
+                for paragraph in paragraphs_by_path[doc["path"]]:
+                    offset = 0
+                    while True:
+                        found = paragraph["text"].find(payload, offset)
+                        if found < 0:
+                            break
+                        observations.append({
+                            "document": doc["path"],
+                            "document_role": doc["role"],
+                            "part": paragraph["part"],
+                            "paragraph_anchor": paragraph["paragraph_anchor"],
+                            "observed_visible_text": payload,
+                            "markup_token_visible": candidate["exact_token"] in paragraph["text"],
+                            "observed_format": _format_segments(
+                                paragraph["char_formats"], found, found + len(payload)
+                            ),
+                        })
+                        offset = found + 1
+        candidate["observed_outputs"] = observations
+        if observations:
+            candidate["observed_format"] = observations[0]["observed_format"]
     for candidate in candidates:
         if candidate["scope"] == "instruction":
             related = [
@@ -623,10 +666,14 @@ def _document_group(role: str) -> str:
     normalized = role.lower().replace("_", "-")
     if "supplementary" in normalized or normalized.endswith("-si") or normalized == "si":
         return "si"
-    if "manuscript" in normalized:
+    if "response" in normalized:
+        return "response"
+    if "cover-letter" in normalized:
+        return "cover-letter"
+    if "manuscript" in normalized or normalized in {"marked", "clean"}:
         return "manuscript"
-    if normalized in {"marked", "clean", "marked-manuscript", "clean-manuscript"}:
-        return "manuscript"
+    if normalized.endswith("-generic") or normalized == "generic":
+        return "generic"
     return normalized
 
 
@@ -765,6 +812,7 @@ def _evaluate_candidate(
         candidate["result_reason"] = "Literal token is present; direct Word run properties match the expectation."
         return
     if candidate["scope"] in {"plan_find", "plan_replace"}:
+        candidate["observed_outputs"] = []
         if classification == "literal":
             candidate["format_span"] = dict(candidate["span"])
         passed, reason = _verify_replacement_candidate(candidate, doc_meta, paragraphs_by_path)
@@ -777,28 +825,56 @@ def _evaluate_candidate(
             for item_id in candidate.get("related_candidate_ids", [])
             if item_id in candidates_by_id
         ]
-        related_replacements = [
-            item for item in related if item["scope"] == "plan_replace"
+        related_plan = [
+            item for item in related
+            if item["scope"] in {"plan_find", "plan_replace"}
         ]
-        if not related_replacements:
+        if not related_plan:
             candidate["result"] = "failed"
-            candidate["result_reason"] = "Instruction markup is not represented by a linked Plan replacement."
+            candidate["result_reason"] = "Instruction markup is not represented by a linked Plan find/replace operand."
             return
         expected_format_normalized = _normalize_expected_format(expected_format)
-        for replacement in related_replacements:
+        for linked in related_plan:
             if (
-                replacement.get("classification") != classification
-                or replacement.get("expected_visible_text") != expected_text
-                or _normalize_expected_format(replacement.get("expected_format") or {})
+                linked.get("classification") != classification
+                or linked.get("expected_visible_text") != expected_text
+                or _normalize_expected_format(linked.get("expected_format") or {})
                 != expected_format_normalized
             ):
                 candidate["result"] = "failed"
-                candidate["result_reason"] = "Instruction classification differs from its linked Plan replacement expectation."
+                candidate["result_reason"] = "Instruction classification differs from its linked Plan operand expectation."
                 return
-        if any(item.get("result") != "passed" for item in related_replacements):
+            if linked.get("result") != "passed":
+                candidate["result"] = "failed"
+                candidate["result_reason"] = "A linked Plan operand did not pass visible-text/format verification."
+                return
+
+        identities = {
+            json.dumps(item.get("target_identity"), sort_keys=True, ensure_ascii=False)
+            for item in related_plan if isinstance(item.get("target_identity"), Mapping)
+        }
+        target_rows = []
+        for identity in sorted(identities):
+            target = json.loads(identity)
+            if target not in target_rows:
+                target_rows.append(target)
+        if not target_rows:
             candidate["result"] = "failed"
-            candidate["result_reason"] = "A linked Plan replacement did not pass visible-text/format verification."
+            candidate["result_reason"] = "Linked Plan markup operand has no exact output target identity."
             return
+        candidate["observed_outputs"] = []
+        for target in target_rows:
+            projected = dict(candidate)
+            projected["scope"] = "plan_replace"
+            projected["target_identity"] = target
+            passed, reason = _verify_replacement_candidate(
+                projected, doc_meta, paragraphs_by_path
+            )
+            candidate["observed_outputs"].extend(projected.get("observed_outputs", []))
+            if not passed:
+                candidate["result"] = "failed"
+                candidate["result_reason"] = reason
+                return
     candidate["result"] = "passed"
     candidate["result_reason"] = "Candidate explicitly classified; output verification is bound to its linked Plan replacement when applicable."
 
