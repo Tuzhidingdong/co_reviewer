@@ -3044,9 +3044,10 @@ def _preflight_reject_mapped_format_conflicts(
                     continue
                 actual = bool(wanted) if prop in {"i", "b"} else (wanted or "baseline")
                 if expected[prop] != actual:
+                    property_label = {"i": "italic", "b": "bold", "vertAlign": "vertAlign"}[prop]
                     errors.append(
                         f"revision_item_id={revision_item_id} target_index={target_index} "
-                        f"character_offset={dst} property={prop} expected_source_run={expected[prop]!r} "
+                        f"character_offset={dst} property={property_label} expected_source_run={expected[prop]!r} "
                         f"explicit_format_operation={wanted!r} operation_index={op_index}; repair the exact "
                         "replacement_format_map segment or use one separately scoped explicit format_operations target."
                     )

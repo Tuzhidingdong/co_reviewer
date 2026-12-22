@@ -367,7 +367,7 @@ def _format_segments_from_ops(
     if not plain_replace:
         return []
     per_char: list[dict[str, Any]] = [{} for _ in plain_replace]
-    owners: list[dict[str, tuple[Any, int]]] = [{} for _ in plain_replace]
+    owners: list[dict[str, tuple[Any, int, str]]] = [{} for _ in plain_replace]
     aliases = {"italic": "i", "i": "i", "bold": "b", "b": "b",
                "vertical_alignment": "vertAlign", "vertAlign": "vertAlign"}
     for operation_index, op in enumerate(operations):
@@ -397,8 +397,9 @@ def _format_segments_from_ops(
                         f"operation_index={prior[1]} value={prior[0]!r}, "
                         f"operation_index={operation_index} value={value!r}."
                     )
-                owners[index][name] = (value, operation_index)
-                per_char[index][name] = value
+                if prior is None:
+                    owners[index][name] = (value, operation_index, str(raw_name))
+                    per_char[index][str(raw_name)] = value
     segments: list[dict[str, Any]] = []
     start = 0
     current = per_char[0]
