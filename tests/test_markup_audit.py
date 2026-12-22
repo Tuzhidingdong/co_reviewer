@@ -420,5 +420,157 @@ class MarkupAuditTests(unittest.TestCase):
         self.assertEqual(finalize_args.cmd, "finalize-markup-audit")
 
 
+    def test_scientific_approximation_tildes_do_not_pair_across_prose_runs(self):
+        scientific_text = "at ~10 nm and ~20 nm with H2O in situ"
+        self.instruction.write_text(scientific_text + "\n", encoding="utf-8")
+        self.plan = {"revision_items": []}
+        self.plan_file.write_text(json.dumps(self.plan), encoding="utf-8")
+        mixed_runs = [[
+            ("at ~10 nm and ~20 nm with H", {}),
+            ("2", {"vertAlign": "subscript"}),
+            (" ", {}),
+            ("in situ", {"italic": True}),
+        ]]
+        make_docx_runs(self.marked, mixed_runs)
+        make_docx_runs(self.clean, mixed_runs)
+
+        manifest = scan_markup_audit(self.instruction, self.plan_file, self.documents)
+        false_pairs = [
+            item for item in manifest["candidates"]
+            if item["marker_type"] == "subscript"
+            and item["exact_token"] == "~10 nm and ~"
+        ]
+        self.assertEqual(false_pairs, [])
+        self.assertFalse(any(
+            item["marker_type"] == "subscript"
+            and item["exact_token"].startswith("~10 nm")
+            for item in manifest["candidates"]
+        ))
+
+    def test_literal_expected_format_segments_match_mixed_runs_and_detect_tampering(self):
+        self.instruction.write_text("Preserve the literal notation exactly.\n", encoding="utf-8")
+        runs = [[
+            ("Literal notation: ", {}),
+            ("^2", {}),
+            ("+", {"italic": True}),
+            ("^.", {}),
+        ]]
+        make_docx_runs(self.marked, runs)
+        make_docx_runs(self.clean, runs)
+        token = "^2+^"
+        self.plan = {
+            "revision_items": [{
+                "id": "REV-LITERAL-MIXED-RUNS",
+                "targets": [{
+                    "document": "Manuscript",
+                    "part": "word/document.xml",
+                    "output_file": str(self.marked.resolve()),
+                    "paragraph_anchor": "p000001",
+                    "find": "previous notation",
+                    "replace": token,
+                }],
+            }],
+        }
+        self.plan_file.write_text(json.dumps(self.plan), encoding="utf-8")
+        manifest = scan_markup_audit(self.instruction, self.plan_file, self.documents)
+        expected_segments = [
+            {"start": 0, "end": 2, "properties": {}},
+            {"start": 2, "end": 3, "properties": {"italic": True}},
+            {"start": 3, "end": 4, "properties": {}},
+        ]
+        for item in manifest["candidates"]:
+            if item["scope"] in {"plan_replace", "docx"} and item["exact_token"] == token:
+                item.update({
+                    "classification": "literal",
+                    "expected_visible_text": token,
+                    "expected_format": expected_segments,
+                })
+
+        report = finalize_markup_audit(manifest, self.instruction, self.plan_file)
+        self.assertTrue(report["gate_passed"], report)
+        self.assertEqual(report["failed"], 0)
+        self.assertTrue(any(
+            row.get("observed_format") == expected_segments
+            for item in report["candidates"]
+            for row in item.get("observed_outputs", [])
+        ))
+
+        # Re-scan after changing only the middle Run's native italic property.
+        make_docx_runs(self.clean, [[
+            ("Literal notation: ", {}),
+            ("^2", {}),
+            ("+", {}),
+            ("^.", {}),
+        ]])
+        tampered = scan_markup_audit(self.instruction, self.plan_file, self.documents)
+        for item in tampered["candidates"]:
+            if item["scope"] in {"plan_replace", "docx"} and item["exact_token"] == token:
+                item.update({
+                    "classification": "literal",
+                    "expected_visible_text": token,
+                    "expected_format": expected_segments,
+                })
+        blocked = finalize_markup_audit(tampered, self.instruction, self.plan_file)
+        self.assertFalse(blocked["gate_passed"])
+        self.assertGreater(blocked["failed"], 0)
+        self.assertTrue(any(
+            "Native Word run properties differ" in item["result_reason"]
+            for item in blocked["candidates"]
+        ))
+
+    def test_unpaired_delimiter_pre_scan_offers_occurrence_locators_for_repeated_token(self):
+        self.instruction.write_text("Keep the source separator literal.\n", encoding="utf-8")
+        repeated_runs = [[
+            ("left ", {}),
+            ("~", {}),
+            (" middle ", {}),
+            ("~", {}),
+            (" right", {}),
+        ]]
+        make_docx_runs(self.marked, repeated_runs)
+        make_docx_runs(self.clean, repeated_runs)
+        self.plan = {
+            "revision_items": [{
+                "id": "REV-REPEATED-DELIMITER",
+                "targets": [{
+                    "document": "Manuscript",
+                    "part": "word/document.xml",
+                    "output_file": str(self.marked.resolve()),
+                    "paragraph_anchor": "p000001",
+                    "find": "old separator",
+                    "replace": "~",
+                }],
+            }],
+        }
+        self.plan_file.write_text(json.dumps(self.plan), encoding="utf-8")
+        manifest = scan_markup_audit(self.instruction, self.plan_file, self.documents)
+        candidate = next(
+            item for item in manifest["candidates"]
+            if item["scope"] == "plan_replace"
+            and item["marker_type"] == "unpaired_delimiter"
+        )
+        self.assertEqual(candidate["paragraph_match_count"], 2)
+        self.assertEqual(
+            sorted({
+                option["occurrence_index"]
+                for option in candidate["locator_options"]
+            }),
+            [0, 1],
+        )
+        self.assertTrue(all(
+            option.get("context_before") or option.get("context_after")
+            for option in candidate["locator_options"]
+        ))
+        candidate.update({
+            "classification": "literal",
+            "expected_visible_text": "~",
+            "expected_format": {},
+            "locator": {"occurrence_index": 1},
+        })
+        report = finalize_markup_audit(manifest, self.instruction, self.plan_file)
+        self.assertTrue(report["gate_passed"], report)
+        self.assertEqual(report["failed"], 0)
+        self.assertEqual(report["unresolved"], 0)
+
 if __name__ == "__main__":
     unittest.main()

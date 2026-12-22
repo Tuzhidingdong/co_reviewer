@@ -23,11 +23,14 @@ W14_PARA_ID = "{" + W14_NS + "}paraId"
 # These are structural recognizers, not rejection rules. Every match is emitted
 # as a candidate and must be classified by the reviewer/Agent.
 _MARKUP_RE = re.compile(
-    r"(?P<bold>\*\*[^*\r\n]+\*\*)"
-    r"|(?P<strike>~~[^~\r\n]+~~)"
-    r"|(?P<italic>(?<!\*)\*[^*\r\n]+\*(?!\*))"
-    r"|(?P<subscript>(?<!~)~[^~\r\n]+~(?!~))"
-    r"|(?P<superscript>\^[^^\r\n]+\^)"
+    # Inline delimiters must touch their payload: no whitespace directly
+    # after an opener or immediately before a closer.
+    r"(?P<bold>\*\*(?!\s)[^*\r\n]+?(?<!\s)\*\*)"
+    r"|(?P<strike>~~(?!\s)[^~\r\n]+?(?<!\s)~~)"
+    r"|(?P<italic>(?<!\*)\*(?!\s)[^*\r\n]+?(?<!\s)\*(?!\*))"
+    # A bounded payload prevents prose tildes/carets from pairing across sentences.
+    r"|(?P<subscript>(?<!~)~(?!\s)[^~\r\n]{1,64}?(?<!\s)~(?!~))"
+    r"|(?P<superscript>(?<!\^)\^(?!\s)[^^\r\n]{1,64}?(?<!\s)\^(?!\^))"
 )
 _STANDALONE_DOUBLE_TILDE_RE = re.compile(r"~~")
 _SUPPORTED_PART_RE = re.compile(
@@ -316,8 +319,42 @@ def _candidate_id(
     end: int,
     token: str,
 ) -> str:
+    # File locations remain useful manifest metadata, but are not identity:
+    # identical source bytes in a relocated round copy must re-scan identically.
+    source_digest = (
+        source_identity.get("content_sha256")
+        or source_identity.get("sha256")
+        or source_identity.get("plan_sha256")
+    )
+    logical_role = source_identity.get("logical_role")
+    if not logical_role:
+        kind = source_identity.get("kind")
+        logical_role = (
+            "source_instruction" if kind == "source_instruction"
+            else "plan_sha256" if kind in {"plan_target_text", "plan_format_operation"}
+            else source_identity.get("document_role") or kind
+        )
+    stable_source = {
+        "content_sha256": source_digest,
+        "logical_role": logical_role,
+    }
+    # Preserve logical Plan operand identity without carrying plan_file/output_file
+    # absolute paths into the digest.
+    for field in ("revision_item_id", "target_index", "field", "operation_index"):
+        if field in source_identity:
+            stable_source[field] = source_identity[field]
+    stable_target = None
+    if target_identity is not None:
+        stable_target = {
+            field: target_identity.get(field)
+            for field in (
+                "revision_item_id", "target_index", "part",
+                "paragraph_anchor", "paragraph_index",
+            )
+            if target_identity.get(field) is not None
+        }
     identity = json.dumps(
-        [scope, source_identity, target_identity, part, anchor, start, end, token],
+        [scope, stable_source, stable_target, part, anchor, start, end, token],
         sort_keys=True,
         ensure_ascii=False,
         separators=(",", ":"),
@@ -453,6 +490,8 @@ def _inventory(
                 match=match,
                 source_identity={
                     "kind": "source_instruction",
+                    "logical_role": "source_instruction",
+                    "content_sha256": source_sha,
                     "path": str(instruction_path),
                     "sha256": source_sha,
                 },
@@ -475,6 +514,9 @@ def _inventory(
                     continue
                 source = {
                     "kind": "plan_target_text",
+                    "logical_role": "plan_sha256",
+                    "content_sha256": plan_sha,
+                    "plan_sha256": plan_sha,
                     "plan_file": str(plan_file),
                     "revision_item_id": identity["revision_item_id"],
                     "target_index": index,
@@ -499,6 +541,9 @@ def _inventory(
                         continue
                     source = {
                         "kind": "plan_format_operation",
+                        "logical_role": "plan_sha256",
+                        "content_sha256": plan_sha,
+                        "plan_sha256": plan_sha,
                         "plan_file": str(plan_file),
                         "revision_item_id": identity["revision_item_id"],
                         "target_index": index,
@@ -561,6 +606,9 @@ def _inventory(
                     match=match,
                     source_identity={
                         "kind": "delivered_docx",
+                        "logical_role": meta["role"],
+                        "document_role": meta["role"],
+                        "content_sha256": meta["sha256"],
                         "path": path,
                         "sha256": meta["sha256"],
                     },
@@ -595,30 +643,79 @@ def _inventory(
             if _document_group(str(item["role"])) == group
         ] or direct
         payload = str(candidate.get("payload") or "")
+        exact_token = str(candidate.get("exact_token") or "")
+        observe_bound_delimiter = (
+            not payload and candidate.get("marker_type") == "unpaired_delimiter"
+        )
+        observation_text = payload or exact_token
         observations = []
-        if payload:
+        locator_options: list[dict[str, Any]] = []
+        paragraph_match_counts: list[int] = []
+        if observation_text:
             for doc in output_docs:
-                for paragraph in paragraphs_by_path[doc["path"]]:
+                target_part = target.get("part")
+                target_anchor = target.get("paragraph_anchor")
+                target_index = target.get("paragraph_index")
+                candidate_paragraphs = paragraphs_by_path[doc["path"]]
+                if observe_bound_delimiter:
+                    candidate_paragraphs = [
+                        paragraph for paragraph in candidate_paragraphs
+                        if (not target_part or paragraph["part"] == target_part)
+                        and (not target_anchor or paragraph["paragraph_anchor"] == target_anchor)
+                        and (not target_index or paragraph["paragraph_index"] == target_index)
+                    ]
+                for paragraph in candidate_paragraphs:
+                    offsets: list[int] = []
                     offset = 0
                     while True:
-                        found = paragraph["text"].find(payload, offset)
+                        found = paragraph["text"].find(observation_text, offset)
                         if found < 0:
                             break
+                        offsets.append(found)
+                        offset = found + 1
+                    if observe_bound_delimiter:
+                        paragraph_match_counts.append(len(offsets))
+                    local_options: list[dict[str, Any]] = []
+                    for occurrence_index, found in enumerate(offsets):
+                        end = found + len(observation_text)
+                        option = {
+                            "document": doc["path"],
+                            "document_role": doc["role"],
+                            "part": paragraph["part"],
+                            "paragraph_anchor": paragraph["paragraph_anchor"],
+                            "paragraph_index": paragraph["paragraph_index"],
+                            "occurrence_index": occurrence_index,
+                            "start": found,
+                            "end": end,
+                        }
+                        before = paragraph["text"][max(0, found - 32):found]
+                        after = paragraph["text"][end:min(len(paragraph["text"]), end + 32)]
+                        if before:
+                            option["context_before"] = before
+                        if after:
+                            option["context_after"] = after
+                        local_options.append(option)
                         observations.append({
                             "document": doc["path"],
                             "document_role": doc["role"],
                             "part": paragraph["part"],
                             "paragraph_anchor": paragraph["paragraph_anchor"],
-                            "observed_visible_text": payload,
-                            "markup_token_visible": candidate["exact_token"] in paragraph["text"],
+                            "observed_visible_text": observation_text,
+                            "markup_token_visible": exact_token in paragraph["text"],
                             "observed_format": _format_segments(
-                                paragraph["char_formats"], found, found + len(payload)
+                                paragraph["char_formats"], found, end
                             ),
+                            "occurrence_index": occurrence_index,
                         })
-                        offset = found + 1
+                    if observe_bound_delimiter and len(offsets) > 1:
+                        locator_options.extend(local_options)
         candidate["observed_outputs"] = observations
         if observations:
             candidate["observed_format"] = observations[0]["observed_format"]
+        if observe_bound_delimiter and paragraph_match_counts:
+            candidate["paragraph_match_count"] = max(paragraph_match_counts)
+            if candidate["paragraph_match_count"] > 1:
+                candidate["locator_options"] = locator_options
     target_ref_options = []
     for _, _, _, identity in plan_targets:
         if not identity.get("output_file"):
@@ -699,10 +796,58 @@ def _normalize_expected_format(expected: Mapping[str, Any]) -> dict[str, Any]:
     return normalized
 
 
-def _format_matches(char_formats: list[dict[str, Any]], start: int, end: int, expected: Mapping[str, Any]) -> bool:
-    normalized = _normalize_expected_format(expected)
+def _normalize_expected_format_spec(
+    expected: Mapping[str, Any] | list[dict[str, Any]],
+) -> dict[str, Any] | list[dict[str, Any]]:
+    """Normalize a uniform format object or an exact, contiguous run-segment map."""
+    if isinstance(expected, Mapping):
+        return _normalize_expected_format(expected)
+    if not isinstance(expected, list) or not expected:
+        raise MarkupAuditError("expected_format must be an object or a non-empty segment array.")
+    normalized_segments: list[dict[str, Any]] = []
+    cursor = 0
+    for index, segment in enumerate(expected):
+        if not isinstance(segment, Mapping):
+            raise MarkupAuditError(f"expected_format segment {index} must be an object.")
+        start = segment.get("start")
+        end = segment.get("end")
+        properties = segment.get("properties")
+        if (
+            isinstance(start, bool) or not isinstance(start, int)
+            or isinstance(end, bool) or not isinstance(end, int)
+            or start != cursor or end <= start
+            or not isinstance(properties, Mapping)
+        ):
+            raise MarkupAuditError(
+                "expected_format segments must be contiguous positive ranges with properties objects."
+            )
+        normalized_segments.append({
+            "start": start,
+            "end": end,
+            "properties": _normalize_expected_format(properties),
+        })
+        cursor = end
+    return normalized_segments
+
+
+def _format_matches(
+    char_formats: list[dict[str, Any]],
+    start: int,
+    end: int,
+    expected: Mapping[str, Any] | list[dict[str, Any]],
+) -> bool:
+    normalized = _normalize_expected_format_spec(expected)
     if start < 0 or end > len(char_formats) or start >= end:
         return False
+    if isinstance(normalized, list):
+        if normalized[-1]["end"] != end - start:
+            return False
+        for segment in normalized:
+            for props in char_formats[start + segment["start"]:start + segment["end"]]:
+                for key, default in _FORMAT_DEFAULTS.items():
+                    if props.get(key, default) != segment["properties"].get(key, default):
+                        return False
+        return True
     for props in char_formats[start:end]:
         for key, default in _FORMAT_DEFAULTS.items():
             if props.get(key, default) != normalized.get(key, default):
@@ -1016,18 +1161,19 @@ def _evaluate_candidate(
     expected_text = candidate.get("expected_visible_text")
     expected_format = candidate.get("expected_format")
     if scope != "plan_find" and (
-        not isinstance(expected_text, str) or not isinstance(expected_format, Mapping)
+        not isinstance(expected_text, str)
+        or not isinstance(expected_format, (Mapping, list))
     ):
         candidate["result"] = "unresolved"
         candidate["result_reason"] = "expected_visible_text and expected_format are required."
         return
-    if scope == "plan_find" and expected_format is not None and not isinstance(expected_format, Mapping):
+    if scope == "plan_find" and expected_format is not None and not isinstance(expected_format, (Mapping, list)):
         candidate["result"] = "unresolved"
         candidate["result_reason"] = "expected_format must be an object when supplied."
         return
-    if isinstance(expected_format, Mapping):
+    if expected_format is not None:
         try:
-            _normalize_expected_format(expected_format)
+            _normalize_expected_format_spec(expected_format)
         except MarkupAuditError as exc:
             candidate["result"] = "unresolved"
             candidate["result_reason"] = str(exc)

@@ -477,6 +477,92 @@ class FinalGateTests(unittest.TestCase):
             for item in report["markup_audit"]["errors"]
         ))
 
+    def test_final_gate_accepts_relocated_identical_instruction_and_blocks_byte_change(self):
+        import copy
+        import hashlib
+        from co_reviewer.instruction_coverage import (
+            authorize_instruction_coverage,
+            instruction_coverage_sha256,
+        )
+        from co_reviewer.markup_audit import (
+            finalize_markup_audit, scan_markup_audit, write_json_report,
+        )
+
+        # The candidate manifest and final audit use path A and contain a
+        # source-instruction candidate, so the re-scan at path B tests ID stability.
+        self.instruction_file.write_text(
+            self.instruction_file.read_text(encoding="utf-8")
+            + "Preserve the literal source marker *alpha*.\n",
+            encoding="utf-8",
+        )
+        source_sha = hashlib.sha256(self.instruction_file.read_bytes()).hexdigest()
+        coverage = copy.deepcopy(self.instruction_coverage)
+        coverage["source_instruction"]["sha256"] = source_sha
+        coverage["coverage_sha256"] = instruction_coverage_sha256(coverage)
+        coverage_approval = authorize_instruction_coverage(
+            coverage, coverage["coverage_sha256"], "Human Author",
+            approved_at_utc="2026-11-23T10:00:00+00:00",
+        )
+
+        manifest = scan_markup_audit(
+            self.instruction_file,
+            self.plan_file,
+            [{"path": str(self.clean_docx), "role": "clean-manuscript"}],
+        )
+        for candidate in manifest["candidates"]:
+            if candidate["scope"] == "instruction":
+                candidate.update({
+                    "classification": "literal",
+                    "expected_visible_text": candidate["exact_token"],
+                    "expected_format": {},
+                })
+        write_json_report(self.candidate_manifest_path, manifest)
+        audit = finalize_markup_audit(
+            self.candidate_manifest_path, self.instruction_file, self.plan_file
+        )
+        self.assertTrue(audit["gate_passed"], audit)
+        write_json_report(self.markup_audit_path, audit)
+
+        # Coverage points at path B, initially byte-for-byte identical to A.
+        instruction_copy = self.root / "relocated" / "source_instructions.txt"
+        instruction_copy.parent.mkdir(parents=True, exist_ok=True)
+        instruction_copy.write_bytes(self.instruction_file.read_bytes())
+        self.assertEqual(
+            hashlib.sha256(instruction_copy.read_bytes()).hexdigest(), source_sha
+        )
+        coverage["source_instruction"]["file"] = str(instruction_copy.resolve())
+        coverage["coverage_sha256"] = instruction_coverage_sha256(coverage)
+        coverage_approval = authorize_instruction_coverage(
+            coverage, coverage["coverage_sha256"], "Human Author",
+            approved_at_utc="2026-11-23T10:00:00+00:00",
+        )
+
+        kwargs = {
+            "plan": self.plan,
+            "verify_report": self.verify_report,
+            "apply_reports": self.apply_reports,
+            "docs": [self.clean_docx],
+            "round_root": self.root,
+            "skip_word_com": True,
+            "instruction_coverage": coverage,
+            "instruction_coverage_approval": coverage_approval,
+            "plan_file": self.plan_file,
+        }
+        accepted = evaluate_final_gate(**kwargs)
+        self.assertEqual(accepted["verdict"], "READY", accepted)
+        self.assertEqual(accepted["gates"]["markup_audit"], "PASS")
+
+        # A one-byte change remains blocked by the original content SHA-256.
+        instruction_copy.write_bytes(instruction_copy.read_bytes() + b" ")
+        blocked = evaluate_final_gate(**kwargs)
+        self.assertEqual(blocked["verdict"], "BLOCKED")
+        self.assertEqual(blocked["gates"]["markup_audit"], "FAIL")
+        self.assertTrue(any(
+            "source-instruction SHA-256" in error
+            or "source_instruction_sha256" in error
+            for error in blocked["markup_audit"]["errors"]
+        ))
+
     def test_final_gate_blocks_missing_instruction_coverage(self):
         report = evaluate_final_gate(
             plan=self.plan,

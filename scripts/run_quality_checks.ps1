@@ -16,7 +16,7 @@ if (Test-Path -LiteralPath $PythonExe -PathType Leaf) {
     $PythonCommand = (Resolve-Path -LiteralPath $PythonExe).Path
 }
 else {
-    $PythonApp = Get-Command $PythonExe -CommandType Application -ErrorAction SilentlyContinue
+    $PythonApp = Get-Command $PythonExe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($PythonApp) {
         $PythonCommand = $PythonApp.Source
     }
