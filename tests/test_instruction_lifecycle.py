@@ -208,10 +208,31 @@ class InstructionPlanLifecycleTests(unittest.TestCase):
             instruction_authorization=str(self.authorization_path),
         ))
 
+    def write_valid_markup_audit(self):
+        from co_reviewer.markup_audit import (
+            finalize_markup_audit, scan_markup_audit, write_json_report,
+        )
+
+        reports_dir = self.root / "reports"
+        candidate_path = reports_dir / "final_markup_audit.candidates.json"
+        audit_path = reports_dir / "final_markup_audit.json"
+        manifest = scan_markup_audit(
+            self.instruction,
+            self.authorized_plan_path,
+            [{"path": str(self.output), "role": "marked-manuscript"}],
+        )
+        write_json_report(candidate_path, manifest)
+        audit = finalize_markup_audit(
+            candidate_path, self.instruction, self.authorized_plan_path
+        )
+        write_json_report(audit_path, audit)
+        return audit
+
     def lifecycle_kwargs(self, *, plan=None, apply_reports=None, verify_report=None):
         plan = plan if plan is not None else self._read_json(self.authorized_plan_path)
         apply_reports = apply_reports if apply_reports is not None else self._read_json(self.apply_report_path)
         verify_report = verify_report if verify_report is not None else self._read_json(self.verify_report_path)
+        self.write_valid_markup_audit()
         return dict(
             plan=plan,
             verify_report=verify_report,
