@@ -385,12 +385,21 @@ def _target_identity(item: Mapping[str, Any], target: Mapping[str, Any], index: 
         str(Path(str(output_file)).expanduser().resolve())
         if isinstance(output_file, str) and output_file.strip() else None
     )
+    raw_paragraph_index = target.get("paragraph_index")
+    if raw_paragraph_index is None and isinstance(target.get("p_idx"), int) and not isinstance(target.get("p_idx"), bool):
+        raw_paragraph_index = target.get("p_idx") + 1
+    paragraph_index = (
+        raw_paragraph_index
+        if isinstance(raw_paragraph_index, int) and not isinstance(raw_paragraph_index, bool)
+        and raw_paragraph_index > 0 else None
+    )
     return {
         "revision_item_id": str(item.get("id") or item.get("revision_item_id") or ""),
         "target_index": index,
         "document": target.get("document"),
         "part": target.get("part"),
         "paragraph_anchor": target.get("paragraph_anchor") or target.get("anchor"),
+        "paragraph_index": paragraph_index,
         "output_file": resolved_output,
     }
 
@@ -525,6 +534,10 @@ def _inventory(
                     and (
                         not identity.get("paragraph_anchor")
                         or identity.get("paragraph_anchor") == paragraph["paragraph_anchor"]
+                    )
+                    and (
+                        not identity.get("paragraph_index")
+                        or identity.get("paragraph_index") == paragraph["paragraph_index"]
                     )
                 ]
                 doc_target_identity: dict[str, Any]
@@ -734,6 +747,7 @@ def _locate_visible_text(
     *,
     part: str | None = None,
     paragraph_anchor: str | None = None,
+    paragraph_index: int | None = None,
     locator: Mapping[str, Any] | None = None,
 ) -> list[tuple[dict[str, Any], int]]:
     """Locate text only inside the selected paragraph, then disambiguate locally."""
@@ -744,6 +758,7 @@ def _locate_visible_text(
         paragraph for paragraph in paragraphs
         if (not part or paragraph["part"] == part)
         and (not paragraph_anchor or paragraph["paragraph_anchor"] == paragraph_anchor)
+        and (not paragraph_index or paragraph["paragraph_index"] == paragraph_index)
     ]
     matches: list[tuple[dict[str, Any], int]] = []
     expected_context = locator.get("expected_context")
@@ -815,12 +830,16 @@ def _verify_replacement_candidate(
     if classification == "literal":
         expected = candidate["exact_token"]
     locator = candidate.get("locator") or {}
+    target_paragraph_index = target.get("paragraph_index")
+    if not target.get("paragraph_anchor") and not target_paragraph_index:
+        return False, "Target identity has no paragraph anchor/index; exact paragraph binding is required."
     for doc in docs:
         matches = _locate_visible_text(
             paragraphs_by_path[doc["path"]],
             expected,
             part=target.get("part"),
             paragraph_anchor=target.get("paragraph_anchor"),
+            paragraph_index=target_paragraph_index,
             locator=locator,
         )
         if len(matches) != 1:
@@ -859,6 +878,9 @@ def _verify_plan_find_candidate(
     if not docs:
         return False, "Plan find target output_file is absent from the audited DOCX set."
     target = candidate.get("target_identity") or {}
+    target_paragraph_index = target.get("paragraph_index")
+    if not target.get("paragraph_anchor") and not target_paragraph_index:
+        return False, "Plan find target identity has no paragraph anchor/index; exact paragraph binding is required."
     for doc in docs:
         paragraphs = [
             paragraph for paragraph in paragraphs_by_path[doc["path"]]
@@ -866,6 +888,10 @@ def _verify_plan_find_candidate(
             and (
                 not target.get("paragraph_anchor")
                 or paragraph["paragraph_anchor"] == target.get("paragraph_anchor")
+            )
+            and (
+                not target_paragraph_index
+                or paragraph["paragraph_index"] == target_paragraph_index
             )
         ]
         if not paragraphs:
