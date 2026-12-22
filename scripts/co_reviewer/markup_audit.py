@@ -78,7 +78,7 @@ def _bool_property(rpr: ET.Element | None, local: str) -> bool:
     return value not in {"0", "false", "off", "no", "none"}
 
 
-def _run_format(run: ET._Element | None) -> dict[str, Any]:
+def _run_format(run: ET.Element | None) -> dict[str, Any]:
     rpr = run.find(_q("rPr")) if run is not None else None
     vert = "baseline"
     if rpr is not None:
