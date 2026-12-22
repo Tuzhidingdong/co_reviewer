@@ -291,7 +291,7 @@ class MarkupAuditTests(unittest.TestCase):
                     "target_index": 0,
                 }
             if item["exact_token"] == "~2~":
-                item["context_before"] = "At "
+                item["locator"] = {"context_before": "At "}
 
         report = finalize_markup_audit(manifest, self.instruction, self.plan_file)
         self.assertTrue(report["gate_passed"], report)
