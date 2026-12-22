@@ -473,6 +473,24 @@ def _validate_markup_audit_report(
                 independently_verified.get("candidates")
             ):
                 errors.append("Final markup audit candidate classifications/results differ from independent re-scan.")
+            def _document_signature(rows: Any) -> dict[str, tuple[Any, ...]]:
+                if not isinstance(rows, list):
+                    return {}
+                return {
+                    str(Path(row.get("path", "")).expanduser().resolve()): (
+                        row.get("role"),
+                        row.get("sha256"),
+                        tuple(sorted(row.get("parts_scanned") or [])),
+                        row.get("paragraphs_scanned"),
+                    )
+                    for row in rows if isinstance(row, Mapping) and row.get("path")
+                }
+            if _document_signature(report.get("documents")) != _document_signature(
+                independently_verified.get("documents")
+            ):
+                errors.append("Final markup audit document/Word-part inventory differs from independent re-scan.")
+            if set(_document_signature(independently_verified.get("documents"))) != delivered:
+                errors.append("Independent markup re-scan did not include every Final Gate delivered DOCX.")
             if independently_verified.get("gate_passed") is not True:
                 errors.append("Independent source-markup re-scan did not pass.")
         except (OSError, ValueError, KeyError, RuntimeError, json.JSONDecodeError) as exc:

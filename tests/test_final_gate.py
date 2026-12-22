@@ -427,6 +427,46 @@ class FinalGateTests(unittest.TestCase):
         self.assertEqual(report["verdict"], "BLOCKED")
         self.assertTrue(any("unresolved=1" in item for item in report["markup_audit"]["errors"]))
 
+    def test_final_gate_rechecks_candidate_manifest_document_inventory(self):
+        import hashlib
+        from co_reviewer.markup_audit import (
+            finalize_markup_audit, scan_markup_audit, write_json_report,
+        )
+
+        marked_copy = self.root / "manuscript_marked.docx"
+        make_valid_docx(marked_copy, with_tracked_ins=True)
+        documents = [
+            {"path": str(self.clean_docx), "role": "clean-manuscript"},
+            {"path": str(marked_copy), "role": "marked-manuscript"},
+        ]
+        manifest = scan_markup_audit(self.instruction_file, self.plan_file, documents)
+        write_json_report(self.candidate_manifest_path, manifest)
+        audit = finalize_markup_audit(
+            self.candidate_manifest_path, self.instruction_file, self.plan_file
+        )
+
+        # Simulate a self-consistent but incomplete candidate file while leaving
+        # the final report's claimed document inventory unchanged.
+        manifest["documents"] = [
+            row for row in manifest["documents"]
+            if row["path"] == str(self.clean_docx.resolve())
+        ]
+        write_json_report(self.candidate_manifest_path, manifest)
+        audit["candidate_manifest_sha256"] = hashlib.sha256(
+            self.candidate_manifest_path.read_bytes()
+        ).hexdigest()
+        self.markup_audit_path.write_text(
+            json.dumps(audit, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+
+        report = self._evaluate_with_markup_gate(docs=[self.clean_docx, marked_copy])
+        self.assertEqual(report["verdict"], "BLOCKED")
+        self.assertTrue(any(
+            "document/Word-part inventory differs" in item
+            or "did not include every Final Gate delivered DOCX" in item
+            for item in report["markup_audit"]["errors"]
+        ))
+
     def test_final_gate_blocks_when_clean_docx_is_omitted_from_markup_audit(self):
         clean_copy = self.root / "second_clean.docx"
         make_valid_docx(clean_copy)
