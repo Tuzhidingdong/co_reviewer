@@ -11,7 +11,7 @@ import zipfile
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
-from lxml import etree as ET
+from xml.etree import ElementTree as ET
 
 
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
@@ -68,7 +68,7 @@ def _q(local: str) -> str:
     return W + local
 
 
-def _bool_property(rpr: ET._Element | None, local: str) -> bool:
+def _bool_property(rpr: ET.Element | None, local: str) -> bool:
     if rpr is None:
         return False
     node = rpr.find(_q(local))
@@ -104,53 +104,55 @@ def _run_format(run: ET._Element | None) -> dict[str, Any]:
     }
 
 
-def _nearest_ancestor(node: ET._Element, tag: str, stop: ET._Element) -> ET._Element | None:
-    current = node.getparent()
-    while current is not None and current is not stop:
-        if current.tag == tag:
-            return current
-        current = current.getparent()
-    return None
-
-
-def _is_deleted_text(node: ET._Element, paragraph: ET._Element) -> bool:
-    current = node.getparent()
-    while current is not None and current is not paragraph:
-        if current.tag in {_q("del"), _q("moveFrom")}:
-            return True
-        current = current.getparent()
-    return False
-
-
-def _paragraph_records(part: str, root: ET._Element) -> list[dict[str, Any]]:
+def _paragraph_records(part: str, root: ET.Element) -> list[dict[str, Any]]:
+    """Read visible paragraph text and direct run formatting using stdlib XML."""
     records: list[dict[str, Any]] = []
-    for paragraph_index, paragraph in enumerate(root.xpath(".//w:p", namespaces=NS), 1):
+    parent_map = {
+        child: parent
+        for parent in root.iter()
+        for child in list(parent)
+    }
+    visible_tags = {
+        _q("t"), _q("tab"), _q("br"), _q("cr"),
+        _q("noBreakHyphen"), _q("softHyphen"),
+    }
+    for paragraph_index, paragraph in enumerate(root.iter(_q("p")), 1):
         chunks: list[str] = []
         formats: list[dict[str, Any]] = []
-        visible_nodes = paragraph.xpath(
-            ".//w:t | .//w:tab | .//w:br | .//w:cr | .//w:noBreakHyphen | .//w:softHyphen",
-            namespaces=NS,
-        )
-        for text_node in visible_nodes:
-            nearest_p = _nearest_ancestor(text_node, _q("p"), paragraph)
-            if nearest_p is not None or _is_deleted_text(text_node, paragraph):
+        for text_node in paragraph.iter():
+            if text_node.tag not in visible_tags:
                 continue
+            ancestor = parent_map.get(text_node)
+            nearest_run = None
+            nested_paragraph = False
+            deleted = False
+            while ancestor is not None and ancestor is not paragraph:
+                if ancestor.tag == _q("p"):
+                    nested_paragraph = True
+                elif ancestor.tag in {_q("del"), _q("moveFrom")}:
+                    deleted = True
+                elif ancestor.tag == _q("r") and nearest_run is None:
+                    nearest_run = ancestor
+                ancestor = parent_map.get(ancestor)
+            if nested_paragraph or deleted:
+                continue
+
             if text_node.tag == _q("t"):
                 value = text_node.text or ""
             elif text_node.tag == _q("tab"):
-                value = "\t"
+                value = "\\t"
             elif text_node.tag in {_q("br"), _q("cr")}:
-                value = "\n"
+                value = "\\n"
             elif text_node.tag == _q("noBreakHyphen"):
-                value = "\u2011"
+                value = "\\u2011"
             else:
-                value = "\u00ad"
+                value = "\\u00ad"
             if not value:
                 continue
-            run = _nearest_ancestor(text_node, _q("r"), paragraph)
-            props = _run_format(run)
+            props = _run_format(nearest_run)
             chunks.append(value)
             formats.extend(dict(props) for _ in value)
+
         text_value = "".join(chunks)
         if not text_value:
             continue
@@ -164,7 +166,6 @@ def _paragraph_records(part: str, root: ET._Element) -> list[dict[str, Any]]:
             "char_formats": formats,
         })
     return records
-
 
 def _scan_docx(path: str | Path) -> tuple[list[dict[str, Any]], list[str]]:
     source = Path(path).expanduser().resolve()
@@ -181,7 +182,7 @@ def _scan_docx(path: str | Path) -> tuple[list[dict[str, Any]], list[str]]:
             for part in names:
                 try:
                     root = ET.fromstring(archive.read(part))
-                except ET.XMLSyntaxError as exc:
+                except ET.ParseError as exc:
                     raise MarkupAuditError(f"Invalid Word XML part {part} in {source}: {exc}") from exc
                 parts.append(part)
                 paragraphs.extend(_paragraph_records(part, root))
@@ -605,6 +606,21 @@ def _inventory(
         candidate["observed_outputs"] = observations
         if observations:
             candidate["observed_format"] = observations[0]["observed_format"]
+    target_ref_options = []
+    for _, _, _, identity in plan_targets:
+        if not identity.get("output_file"):
+            continue
+        option = {
+            "revision_item_id": identity["revision_item_id"],
+            "target_index": identity["target_index"],
+            "document": identity.get("document"),
+            "part": identity.get("part"),
+            "paragraph_anchor": identity.get("paragraph_anchor"),
+            "output_file": identity["output_file"],
+        }
+        if option not in target_ref_options:
+            target_ref_options.append(option)
+
     for candidate in candidates:
         if candidate["scope"] == "instruction":
             related = [
@@ -615,6 +631,11 @@ def _inventory(
             candidate["related_targets"] = [
                 item["target_identity"] for item in related if item["target_identity"] is not None
             ]
+            # A compiled Plan may have stripped source delimiters and moved the
+            # native formatting intent into format_operations/replacement_format_map.
+            # Give the reviewer explicit, exact target references even when no
+            # Plan operand contains the original markup token.
+            candidate["target_ref_options"] = target_ref_options
 
     candidates.sort(key=lambda item: (
         item["scope"], item["part"], item["paragraph_anchor"],
@@ -710,18 +731,73 @@ def _candidate_output_documents(
 def _locate_visible_text(
     paragraphs: list[dict[str, Any]],
     visible_text: str,
+    *,
+    part: str | None = None,
+    paragraph_anchor: str | None = None,
+    locator: Mapping[str, Any] | None = None,
 ) -> list[tuple[dict[str, Any], int]]:
+    """Locate text only inside the selected paragraph, then disambiguate locally."""
     if not visible_text:
         return []
+    locator = locator if isinstance(locator, Mapping) else {}
+    scoped = [
+        paragraph for paragraph in paragraphs
+        if (not part or paragraph["part"] == part)
+        and (not paragraph_anchor or paragraph["paragraph_anchor"] == paragraph_anchor)
+    ]
     matches: list[tuple[dict[str, Any], int]] = []
-    for paragraph in paragraphs:
+    expected_context = locator.get("expected_context")
+    context_before = locator.get("context_before")
+    context_after = locator.get("context_after")
+
+    for paragraph in scoped:
+        text_value = paragraph["text"]
+        if isinstance(expected_context, str) and expected_context:
+            if visible_text not in expected_context:
+                continue
+            context_starts = []
+            offset = 0
+            while True:
+                found_context = text_value.find(expected_context, offset)
+                if found_context < 0:
+                    break
+                context_starts.append(found_context)
+                offset = found_context + 1
+            for context_start in context_starts:
+                inner = expected_context
+                inner_offset = 0
+                while True:
+                    relative = inner.find(visible_text, inner_offset)
+                    if relative < 0:
+                        break
+                    matches.append((paragraph, context_start + relative))
+                    inner_offset = relative + 1
+            continue
+
         offset = 0
         while True:
-            found = paragraph["text"].find(visible_text, offset)
+            found = text_value.find(visible_text, offset)
             if found < 0:
                 break
+            end = found + len(visible_text)
+            if isinstance(context_before, str) and context_before:
+                if text_value[max(0, found - len(context_before)):found] != context_before:
+                    offset = found + 1
+                    continue
+            if isinstance(context_after, str) and context_after:
+                if text_value[end:end + len(context_after)] != context_after:
+                    offset = found + 1
+                    continue
             matches.append((paragraph, found))
             offset = found + 1
+
+    occurrence_index = locator.get("occurrence_index")
+    if occurrence_index is not None:
+        if isinstance(occurrence_index, bool) or not isinstance(occurrence_index, int) or occurrence_index < 0:
+            return []
+        if occurrence_index >= len(matches):
+            return []
+        return [matches[occurrence_index]]
     return matches
 
 
@@ -733,28 +809,33 @@ def _verify_replacement_candidate(
     docs = _candidate_output_documents(candidate, doc_meta)
     if not docs:
         return False, "Target output_file is absent from the audited DOCX set."
+    target = candidate.get("target_identity") or {}
     expected = candidate["expected_visible_text"]
     classification = candidate["classification"]
     if classification == "literal":
         expected = candidate["exact_token"]
+    locator = candidate.get("locator") or {}
     for doc in docs:
-        matches = _locate_visible_text(paragraphs_by_path[doc["path"]], expected)
+        matches = _locate_visible_text(
+            paragraphs_by_path[doc["path"]],
+            expected,
+            part=target.get("part"),
+            paragraph_anchor=target.get("paragraph_anchor"),
+            locator=locator,
+        )
         if len(matches) != 1:
             return False, (
-                f"Expected visible text must resolve uniquely in {doc['role']} "
-                f"{Path(doc['path']).name}; found {len(matches)} occurrences."
+                f"Expected visible text must resolve uniquely inside the bound target paragraph "
+                f"for {doc['role']} {Path(doc['path']).name}; found {len(matches)} occurrences."
             )
         paragraph, start = matches[0]
         end = start + len(expected)
         if classification == "formatting_syntax":
-            decorated = (
-                candidate["marker_open"] + expected + candidate["marker_close"]
-            )
+            decorated = candidate["marker_open"] + expected + candidate["marker_close"]
             if decorated and decorated in paragraph["text"]:
-                return False, f"Formatting delimiters remain visible in {doc['role']} output."
-        format_start, format_end = start, end
+                return False, f"Formatting delimiters remain visible in {doc['role']} target paragraph."
         if not _format_matches(
-            paragraph["char_formats"], format_start, format_end, candidate["expected_format"]
+            paragraph["char_formats"], start, end, candidate["expected_format"]
         ):
             return False, f"Native Word run properties differ from expectation in {doc['role']} output."
         candidate.setdefault("observed_outputs", []).append({
@@ -765,7 +846,95 @@ def _verify_replacement_candidate(
             "observed_visible_text": expected,
             "observed_format": _format_segments(paragraph["char_formats"], start, end),
         })
-    return True, "Expected visible text and native Word formatting verified."
+    return True, "Expected visible text and native Word formatting verified in the bound target paragraph."
+
+
+def _verify_plan_find_candidate(
+    candidate: dict[str, Any],
+    doc_meta: list[dict[str, Any]],
+    paragraphs_by_path: dict[str, list[dict[str, Any]]],
+) -> tuple[bool, str]:
+    """A Plan find operand is old source text, not a final-output presence requirement."""
+    docs = _candidate_output_documents(candidate, doc_meta)
+    if not docs:
+        return False, "Plan find target output_file is absent from the audited DOCX set."
+    target = candidate.get("target_identity") or {}
+    for doc in docs:
+        paragraphs = [
+            paragraph for paragraph in paragraphs_by_path[doc["path"]]
+            if (not target.get("part") or paragraph["part"] == target.get("part"))
+            and (
+                not target.get("paragraph_anchor")
+                or paragraph["paragraph_anchor"] == target.get("paragraph_anchor")
+            )
+        ]
+        if not paragraphs:
+            return False, (
+                f"Plan find target paragraph is absent from {doc['role']} "
+                f"{Path(doc['path']).name}."
+            )
+        if candidate.get("classification") == "formatting_syntax":
+            token = str(candidate.get("exact_token") or "")
+            if token and any(token in paragraph["text"] for paragraph in paragraphs):
+                return False, (
+                    f"Unconverted Plan find formatting syntax remains visible in "
+                    f"{doc['role']} target paragraph."
+                )
+    return True, "Old Plan find text is not required in final output; no unconverted formatting marker remains."
+
+
+def _resolve_instruction_target(
+    candidate: Mapping[str, Any],
+    doc_meta: list[dict[str, Any]],
+    paragraphs_by_path: dict[str, list[dict[str, Any]]],
+) -> tuple[dict[str, Any] | None, str]:
+    target_ref = candidate.get("target_ref")
+    if not isinstance(target_ref, Mapping):
+        return None, "Formatting-syntax instruction candidates require an explicit target_ref."
+    revision_item_id = target_ref.get("revision_item_id")
+    target_index = target_ref.get("target_index")
+    if isinstance(revision_item_id, str) and revision_item_id and isinstance(target_index, int) and not isinstance(target_index, bool):
+        options = [
+            item for item in candidate.get("target_ref_options", [])
+            if item.get("revision_item_id") == revision_item_id
+            and item.get("target_index") == target_index
+        ]
+        if len(options) != 1 or not options[0].get("output_file"):
+            return None, "target_ref revision_item_id/target_index does not resolve to one exact Plan output target."
+        return dict(options[0]), ""
+
+    document = target_ref.get("document")
+    part = target_ref.get("part")
+    anchor = target_ref.get("paragraph_anchor")
+    if not all(isinstance(value, str) and value.strip() for value in (document, part, anchor)):
+        return None, "target_ref must use revision_item_id + target_index or document + part + paragraph_anchor."
+    requested_document = str(document).strip()
+    matching_docs = []
+    for doc in doc_meta:
+        role = str(doc.get("role") or "")
+        path = str(doc.get("path") or "")
+        same_document = (
+            requested_document == role
+            or requested_document == path
+            or requested_document == Path(path).stem
+            or _document_group(requested_document) == _document_group(role)
+        )
+        if not same_document:
+            continue
+        if any(
+            row["part"] == part and row["paragraph_anchor"] == anchor
+            for row in paragraphs_by_path.get(path, [])
+        ):
+            matching_docs.append(doc)
+    if not matching_docs:
+        return None, "target_ref document/part/paragraph_anchor does not resolve in the audited DOCX set."
+    chosen = matching_docs[0]
+    return {
+        "document": requested_document,
+        "part": part,
+        "paragraph_anchor": anchor,
+        "output_file": chosen["path"],
+    }, ""
 
 
 def _evaluate_candidate(
@@ -775,31 +944,64 @@ def _evaluate_candidate(
     candidates_by_id: dict[str, dict[str, Any]],
 ) -> None:
     classification = candidate.get("classification")
-    expected_text = candidate.get("expected_visible_text")
-    expected_format = candidate.get("expected_format")
+    scope = candidate.get("scope")
+
+    if classification == "instruction_only":
+        if scope != "instruction":
+            candidate["result"] = "unresolved"
+            candidate["result_reason"] = "instruction_only is permitted only for scope=instruction."
+            return
+        confirmation = candidate.get("confirmation")
+        if (
+            not isinstance(confirmation, Mapping)
+            or confirmation.get("confirmed") is not True
+            or not isinstance(confirmation.get("by"), str)
+            or not confirmation.get("by", "").strip()
+            or not isinstance(confirmation.get("note"), str)
+            or not confirmation.get("note", "").strip()
+        ):
+            candidate["result"] = "unresolved"
+            candidate["result_reason"] = "instruction_only requires explicit confirmation (confirmed, by, and note)."
+            return
+        candidate["result"] = "passed"
+        candidate["result_reason"] = "Explicitly confirmed instruction-only formatting; it is not written to the delivered DOCX."
+        return
+
     if classification not in {"literal", "formatting_syntax"}:
         candidate["result"] = "unresolved"
-        candidate["result_reason"] = "Classification must be literal or formatting_syntax."
+        candidate["result_reason"] = "Classification must be literal, formatting_syntax, or instruction_only for instruction scope."
         return
-    if not isinstance(expected_text, str) or not isinstance(expected_format, Mapping):
+
+    expected_text = candidate.get("expected_visible_text")
+    expected_format = candidate.get("expected_format")
+    if scope != "plan_find" and (
+        not isinstance(expected_text, str) or not isinstance(expected_format, Mapping)
+    ):
         candidate["result"] = "unresolved"
         candidate["result_reason"] = "expected_visible_text and expected_format are required."
         return
-    try:
-        _normalize_expected_format(expected_format)
-    except MarkupAuditError as exc:
+    if scope == "plan_find" and expected_format is not None and not isinstance(expected_format, Mapping):
         candidate["result"] = "unresolved"
-        candidate["result_reason"] = str(exc)
+        candidate["result_reason"] = "expected_format must be an object when supplied."
         return
-    if classification == "literal" and expected_text != candidate["exact_token"]:
+    if isinstance(expected_format, Mapping):
+        try:
+            _normalize_expected_format(expected_format)
+        except MarkupAuditError as exc:
+            candidate["result"] = "unresolved"
+            candidate["result_reason"] = str(exc)
+            return
+
+    if classification == "literal" and expected_text is not None and expected_text != candidate["exact_token"]:
         candidate["result"] = "unresolved"
         candidate["result_reason"] = "Literal classification must preserve the exact token as visible text."
         return
-    if classification == "formatting_syntax" and not expected_text:
+    if classification == "formatting_syntax" and scope != "plan_find" and not expected_text:
         candidate["result"] = "unresolved"
         candidate["result_reason"] = "Formatting syntax requires a non-empty expected visible text span."
         return
-    if candidate["scope"] == "docx":
+
+    if scope == "docx":
         if classification == "formatting_syntax":
             candidate["result"] = "failed"
             candidate["result_reason"] = "Formatting-control delimiters remain in delivered visible DOCX text."
@@ -816,7 +1018,7 @@ def _evaluate_candidate(
         span = candidate.get("span") or {}
         if paragraph is None or not _format_matches(
             paragraph["char_formats"], int(span.get("start", -1)),
-            int(span.get("end", -1)), expected_format,
+            int(span.get("end", -1)), expected_format or {},
         ):
             candidate["result"] = "failed"
             candidate["result_reason"] = "Literal token is not preserved with the expected native Word run properties."
@@ -824,7 +1026,14 @@ def _evaluate_candidate(
         candidate["result"] = "passed"
         candidate["result_reason"] = "Literal token is present; direct Word run properties match the expectation."
         return
-    if candidate["scope"] in {"plan_find", "plan_replace"}:
+
+    if scope == "plan_find":
+        passed, reason = _verify_plan_find_candidate(candidate, doc_meta, paragraphs_by_path)
+        candidate["result"] = "passed" if passed else "failed"
+        candidate["result_reason"] = reason
+        return
+
+    if scope == "plan_replace":
         candidate["observed_outputs"] = []
         if classification == "literal":
             candidate["format_span"] = dict(candidate["span"])
@@ -832,64 +1041,47 @@ def _evaluate_candidate(
         candidate["result"] = "passed" if passed else "failed"
         candidate["result_reason"] = reason
         return
-    if candidate["scope"] == "instruction":
-        related = [
-            candidates_by_id[item_id]
-            for item_id in candidate.get("related_candidate_ids", [])
-            if item_id in candidates_by_id
-        ]
-        related_plan = [
-            item for item in related
-            if item["scope"] in {"plan_find", "plan_replace"}
-        ]
-        if not related_plan:
-            candidate["result"] = "failed"
-            candidate["result_reason"] = "Instruction markup is not represented by a linked Plan find/replace operand."
-            return
-        expected_format_normalized = _normalize_expected_format(expected_format)
-        for linked in related_plan:
-            if (
-                linked.get("classification") != classification
-                or linked.get("expected_visible_text") != expected_text
-                or _normalize_expected_format(linked.get("expected_format") or {})
-                != expected_format_normalized
-            ):
-                candidate["result"] = "failed"
-                candidate["result_reason"] = "Instruction classification differs from its linked Plan operand expectation."
-                return
-            if linked.get("result") != "passed":
-                candidate["result"] = "failed"
-                candidate["result_reason"] = "A linked Plan operand did not pass visible-text/format verification."
-                return
 
-        identities = {
-            json.dumps(item.get("target_identity"), sort_keys=True, ensure_ascii=False)
-            for item in related_plan if isinstance(item.get("target_identity"), Mapping)
-        }
-        target_rows = []
-        for identity in sorted(identities):
-            target = json.loads(identity)
-            if target not in target_rows:
-                target_rows.append(target)
-        if not target_rows:
-            candidate["result"] = "failed"
-            candidate["result_reason"] = "Linked Plan markup operand has no exact output target identity."
-            return
-        candidate["observed_outputs"] = []
-        for target in target_rows:
-            projected = dict(candidate)
-            projected["scope"] = "plan_replace"
-            projected["target_identity"] = target
-            passed, reason = _verify_replacement_candidate(
-                projected, doc_meta, paragraphs_by_path
-            )
-            candidate["observed_outputs"].extend(projected.get("observed_outputs", []))
-            if not passed:
+    if scope == "instruction":
+        if classification == "formatting_syntax":
+            target, reason = _resolve_instruction_target(candidate, doc_meta, paragraphs_by_path)
+            if target is None:
                 candidate["result"] = "failed"
                 candidate["result_reason"] = reason
                 return
-    candidate["result"] = "passed"
-    candidate["result_reason"] = "Candidate explicitly classified; output verification is bound to its linked Plan replacement when applicable."
+            projected = dict(candidate)
+            projected["scope"] = "plan_replace"
+            projected["target_identity"] = target
+            projected["observed_outputs"] = []
+            passed, reason = _verify_replacement_candidate(projected, doc_meta, paragraphs_by_path)
+            candidate["observed_outputs"] = projected.get("observed_outputs", [])
+            candidate["result"] = "passed" if passed else "failed"
+            candidate["result_reason"] = reason
+            return
+
+        # A literal instruction may be informational and absent from the document.
+        # When a target_ref is supplied, however, literal retention is checked there.
+        if candidate.get("target_ref") is not None:
+            target, reason = _resolve_instruction_target(candidate, doc_meta, paragraphs_by_path)
+            if target is None:
+                candidate["result"] = "failed"
+                candidate["result_reason"] = reason
+                return
+            projected = dict(candidate)
+            projected["scope"] = "plan_replace"
+            projected["target_identity"] = target
+            projected["observed_outputs"] = []
+            passed, reason = _verify_replacement_candidate(projected, doc_meta, paragraphs_by_path)
+            candidate["observed_outputs"] = projected.get("observed_outputs", [])
+            candidate["result"] = "passed" if passed else "failed"
+            candidate["result_reason"] = reason
+            return
+        candidate["result"] = "passed"
+        candidate["result_reason"] = "Instruction text explicitly classified as literal; no document target was bound."
+        return
+
+    candidate["result"] = "unresolved"
+    candidate["result_reason"] = f"Unsupported markup candidate scope: {scope!r}."
 
 
 def finalize_markup_audit(
@@ -956,6 +1148,16 @@ def finalize_markup_audit(
         current["classification"] = annotation.get("classification", "unresolved")
         current["expected_visible_text"] = annotation.get("expected_visible_text")
         current["expected_format"] = annotation.get("expected_format")
+        for field in ("target_ref", "confirmation"):
+            if field in annotation:
+                current[field] = annotation[field]
+        locator = {
+            field: annotation[field]
+            for field in ("context_before", "context_after", "expected_context", "occurrence_index")
+            if field in annotation
+        }
+        if locator:
+            current["locator"] = locator
         current["result"] = "unresolved"
         current["result_reason"] = "Awaiting explicit semantic classification."
         candidates_out.append(current)
