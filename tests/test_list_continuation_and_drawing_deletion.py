@@ -70,6 +70,8 @@ def _drawing_paragraph(caption: str = "Caption text") -> str:
         '</w:drawing></w:r>'
         '<w:r><w:t>' + caption + '</w:t></w:r></w:p>'
     )
+
+
 def _multi_drawing_paragraph(caption: str = "Caption text", count: int = 3) -> str:
     drawing_run = (
         '<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordpress"/>'
