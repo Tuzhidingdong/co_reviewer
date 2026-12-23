@@ -42,6 +42,43 @@ def parse_xml(data: bytes) -> ET.Element:
 def qn(tag: str) -> str:
     return f"{{{W}}}{tag}"
 
+
+_PPR_CHILD_ORDER = (
+    "pStyle", "keepNext", "keepLines", "pageBreakBefore", "framePr", "widowControl",
+    "numPr", "suppressLineNumbers", "pBdr", "shd", "tabs", "suppressAutoHyphens",
+    "kinsoku", "wordWrap", "overflowPunct", "topLinePunct", "autoSpaceDE",
+    "autoSpaceDN", "bidi", "adjustRightInd", "snapToGrid", "spacing", "ind",
+    "contextualSpacing", "mirrorIndents", "suppressOverlap", "jc", "textDirection",
+    "textAlignment", "textboxTightWrap", "outlineLvl", "divId", "cnfStyle", "rPr",
+    "sectPr", "pPrChange",
+)
+
+
+def _enable_page_break_before(ppr: ET.Element) -> None:
+    """Insert one enabled pageBreakBefore property at its OOXML pPr schema position."""
+    if ppr.tag != qn("pPr"):
+        raise ValueError("PARAGRAPH_INSERTION_PAGE_BREAK_UNSUPPORTED: expected w:pPr.")
+    existing = ppr.findall("w:pageBreakBefore", NS)
+    if len(existing) > 1:
+        raise ValueError("PARAGRAPH_INSERTION_PAGE_BREAK_UNSUPPORTED: duplicate w:pageBreakBefore properties.")
+    for node in existing:
+        ppr.remove(node)
+    order = {name: index for index, name in enumerate(_PPR_CHILD_ORDER)}
+    target_order = order["pageBreakBefore"]
+    insert_at = len(ppr)
+    for index, child in enumerate(ppr):
+        if not isinstance(child.tag, str) or not child.tag.startswith("{" + W + "}"):
+            continue
+        local_name = ET.QName(child).localname
+        if local_name not in order:
+            raise ValueError(
+                f"PARAGRAPH_INSERTION_PPR_ORDER_UNSUPPORTED: cannot safely position w:pageBreakBefore around w:{local_name}."
+            )
+        if order[local_name] > target_order:
+            insert_at = index
+            break
+    ppr.insert(insert_at, ET.Element(qn("pageBreakBefore")))
+
 def visible_text(paragraph: ET.Element) -> str:
     out = []
     for node in paragraph.iter():
@@ -2403,6 +2440,10 @@ def prepare_document(input_file: str, output_file: str, edits: list[dict[str, An
             action = edit.get("action", "replace")
             if action not in {"replace", "insert_paragraph"}:
                 raise ValueError(f"Unsupported DOCX operation action: {action!r}.")
+            if "page_break_before" in edit and (
+                action != "insert_paragraph" or type(edit["page_break_before"]) is not bool
+            ):
+                raise ValueError("page_break_before must be a boolean and is only valid for insert_paragraph.")
             old = str(edit.get("anchor_text") or edit.get("find", ""))
             new = str(edit.get("inserted_text") if action == "insert_paragraph" else edit.get("replace", ""))
             if not old.strip(): raise ValueError("Each find/anchor value must be non-empty.")
@@ -2659,14 +2700,17 @@ def prepare_document(input_file: str, output_file: str, edits: list[dict[str, An
                             f"IDEMPOTENT_INSERTION_BLOCKED: operation {operation_id} already exists in source DOCX."
                         )
                 inserted_paragraph = ET.Element(qn("p"))
-                if source_ppr is not None:
-                    inserted_ppr = copy.deepcopy(source_ppr)
-                    if numbering_policy == "none":
-                        existing_numpr = inserted_ppr.find("w:numPr", NS)
-                        if existing_numpr is not None:
-                            inserted_ppr.remove(existing_numpr)
-                    if len(inserted_ppr):
-                        inserted_paragraph.append(inserted_ppr)
+                inserted_ppr = copy.deepcopy(source_ppr) if source_ppr is not None else None
+                if inserted_ppr is not None and numbering_policy == "none":
+                    existing_numpr = inserted_ppr.find("w:numPr", NS)
+                    if existing_numpr is not None:
+                        inserted_ppr.remove(existing_numpr)
+                if edit.get("page_break_before") is True:
+                    if inserted_ppr is None:
+                        inserted_ppr = ET.Element(qn("pPr"))
+                    _enable_page_break_before(inserted_ppr)
+                if inserted_ppr is not None and len(inserted_ppr):
+                    inserted_paragraph.append(inserted_ppr)
                 # Paragraph-level formatting is copied separately through pPr.
                 # Character-level formatting comes only from the approved insertion map
                 # or the explicit uniform-format fallback, never an implicit first Run.
@@ -2743,6 +2787,8 @@ def prepare_document(input_file: str, output_file: str, edits: list[dict[str, An
                         "token_lock": contract["token_lock"],
                     },
                 }
+                if "page_break_before" in edit:
+                    edit_result["page_break_before"] = edit["page_break_before"]
                 for metadata_key in (
                     "revision_item_id", "reviewer", "document", "location", "operation_id",
                     "source_comment_ids", "author_decision_ref", "location_phrase",

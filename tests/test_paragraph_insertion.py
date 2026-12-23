@@ -489,5 +489,83 @@ class ParagraphInsertionTransactionTests(unittest.TestCase):
         )
 
 
+    def test_page_break_before_runs_through_full_lifecycle_and_clean_compile(self):
+        import zipfile
+        from co_reviewer.document_engine import NS, parse_xml, qn
+
+        plan = compile_revision_plan({
+            "documents": {"Manuscript": {"input_file": str(self.source), "output_file": str(self.output)}},
+            "intents": [{
+                "id": "INS-PAGE-BREAK",
+                "document": "Manuscript",
+                "action": "insert_paragraph",
+                "anchor_text": "Anchor paragraph used for insertion.",
+                "position": "after",
+                "inserted_text": "New section starts here.",
+                "page_break_before": True,
+                "p_idx": 0,
+                "intent": "Insert the approved paragraph at a new page.",
+            }],
+        })
+        target = plan["revision_items"][0]["targets"][0]
+        self.assertIs(target["page_break_before"], True)
+        preflight = cli.preflight_plan(plan)
+        self.assertTrue(preflight["passed"], preflight)
+
+        self.plan_path.write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
+        rc = cli.cmd_approve_plan(SimpleNamespace(
+            plan=str(self.plan_path), ids=["INS-PAGE-BREAK"],
+            revision_ledger=None, actor="Unit Test Author",
+        ))
+        self.assertEqual(rc, 0)
+        plan = json.loads(self.plan_path.read_text(encoding="utf-8"))
+        apply_reports = cli.apply_plan(plan, "Unit Test Author")
+        plan["revision_items"][0]["status"] = "applied"
+        verification = cli.verify_apply_report(plan, apply_reports)
+        self.assertTrue(verification["passed"], verification)
+
+        with zipfile.ZipFile(self.output) as archive:
+            marked_root = parse_xml(archive.read("word/document.xml"))
+        marked_paragraphs = marked_root.findall(".//w:body//w:p", NS)
+        marked_page_break = marked_paragraphs[1].find("w:pPr/w:pageBreakBefore", NS)
+        self.assertIsNotNone(marked_page_break)
+        self.assertNotIn(marked_page_break.get(qn("val"), "1").casefold(), {"0", "false", "off"})
+
+        apply_report_path = self.root / "apply-report.json"
+        apply_report_path.write_text(json.dumps(apply_reports, ensure_ascii=False, indent=2), encoding="utf-8")
+        clean_path = self.root / "clean.docx"
+        clean_report_path = self.root / "clean-report.json"
+        clean_rc = cli.cmd_compile_clean_from_marked(SimpleNamespace(
+            marked=str(self.output), out=str(clean_path), report=str(clean_report_path),
+            revision_ledger=None, apply_report=str(apply_report_path), revision_ids=None,
+        ))
+        self.assertEqual(clean_rc, 0)
+        with zipfile.ZipFile(clean_path) as archive:
+            clean_root = parse_xml(archive.read("word/document.xml"))
+        clean_paragraphs = clean_root.findall(".//w:body//w:p", NS)
+        self.assertIsNotNone(clean_paragraphs[1].find("w:pPr/w:pageBreakBefore", NS))
+        remaining_internal = [
+            node for node in clean_root.findall(".//w:bookmarkStart", NS)
+            if (node.get(qn("name")) or "").startswith("_CR_OP_")
+        ]
+        self.assertEqual(remaining_internal, [])
+
+    def test_page_break_before_is_rejected_for_non_insert_action(self):
+        with self.assertRaisesRegex(ValueError, "page_break_before"):
+            compile_revision_plan({
+                "documents": {"Manuscript": {"input_file": str(self.source), "output_file": str(self.output)}},
+                "intents": [{
+                    "id": "REPLACE-INVALID-PAGE-BREAK",
+                    "document": "Manuscript",
+                    "action": "replace",
+                    "find": "Anchor paragraph",
+                    "replace": "Updated anchor",
+                    "p_idx": 0,
+                    "page_break_before": True,
+                    "intent": "This field is invalid for a replacement.",
+                }],
+            })
+
+
 if __name__ == "__main__":
     unittest.main()
