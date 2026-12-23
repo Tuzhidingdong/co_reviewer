@@ -8,6 +8,7 @@ description: Coordinates academic peer-review revisions across reviewer comments
 ## Role boundary
 
 Co_Reviewer manages a revision round. It does not invent experiments, results, numerical values, citations or scientific claims. Use supplied evidence and clearly identified verified sources. A manuscript-writing agent may help with scientific prose; Co_Reviewer owns reviewer-response mapping, revision tracking, cross-document synchronization and delivery validation.
+
 **Execution-Agent boundary (hard rule):**
 - The Agent executing manuscript/SI edits is a **read-only Skill consumer**; it may use the approved workflow but does not own Skill or engine maintenance.
 - On a fail-closed blocker or adapter gap, it may only preserve the exact on-disk evidence, produce a redacted diagnostic report, and hard-stop/escalate.
