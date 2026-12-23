@@ -615,7 +615,9 @@ class ParagraphInsertionTransactionTests(unittest.TestCase):
         heading.style = "Heading 2"
         heading.runs[0].bold = True
         template = document.add_paragraph("Ordinary body template.")
-        template.style = "Normal"
+        # Normal is the implicit default style and python-docx emits an empty w:pPr.
+        # Use a non-default body style so this test exercises a real copied w:pStyle.
+        template.style = "Body Text"
         document.add_paragraph("Unchanged trailing paragraph.")
         document.save(source)
 
