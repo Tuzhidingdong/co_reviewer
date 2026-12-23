@@ -57,6 +57,7 @@ from co_reviewer.revision_models import (
 from co_reviewer.working_view import (
     WorkingViewError, create_working_clean_view, inspect_clean_baseline,
     strip_docx_comments_bytes, accepted_view_docx_bytes,
+    strip_internal_bookmarks_docx_bytes,
 )
 from co_reviewer.usage_audit import (
     record_usage_event, read_usage_events, build_usage_report, estimate_usage_cost,
@@ -987,6 +988,10 @@ def validate_plan(plan: Any, require_approval: bool = True, check_approval_integ
             action = t.get("action", "replace")
             if action not in {"replace", "insert_paragraph"}:
                 errors.append(f"{tp}.action must be replace or insert_paragraph.")
+            if "page_break_before" in t and (
+                action != "insert_paragraph" or type(t["page_break_before"]) is not bool
+            ):
+                errors.append(f"{tp}.page_break_before must be a boolean and is only valid for insert_paragraph.")
             numbering_policy = t.get("numbering_policy")
             if numbering_policy is not None:
                 if action != "insert_paragraph" or numbering_policy not in {"none", "inherit"}:
@@ -3409,6 +3414,7 @@ def preflight_plan(plan: dict[str, Any], author: str = "Co_Reviewer Preflight") 
                     "anchor_text": physical.get("anchor_text"),
                     "position": physical.get("position"),
                     "inserted_text": physical.get("inserted_text"),
+                    **({"page_break_before": physical["page_break_before"]} if "page_break_before" in physical else {}),
                     "inserted_format_map": copy.deepcopy(physical.get("inserted_format_map")),
                     "part": physical.get("part", "word/document.xml"),
                     "revision_item_id": item["id"], "reviewer": item["reviewer"],
@@ -3566,6 +3572,11 @@ def preflight_plan(plan: dict[str, Any], author: str = "Co_Reviewer Preflight") 
                 )
                 if inserted_index is None:
                     raise ValueError(f"Preflight insertion paragraph for {operation_id} is not in document body.")
+                if target.get("page_break_before") is True:
+                    prepared_ppr = inserted_paragraph.find("w:pPr", NS)
+                    prepared_page_breaks = prepared_ppr.findall("w:pageBreakBefore", NS) if prepared_ppr is not None else []
+                    if len(prepared_page_breaks) != 1 or prepared_page_breaks[0].get(qn("val"), "1").casefold() in {"0", "false", "off"}:
+                        raise ValueError(f"Preflight did not materialize the approved page_break_before for {operation_id}.")
                 prepared_texts = [_accepted_paragraph_text(paragraph) for paragraph in prepared_paragraphs]
                 inserted_value = str(result.get("inserted_text", ""))
                 if prepared_texts[inserted_index] != inserted_value:
@@ -3875,6 +3886,7 @@ def apply_plan(
                     "anchor_text": physical.get("anchor_text"),
                     "position": physical.get("position"),
                     "inserted_text": physical.get("inserted_text"),
+                    **({"page_break_before": physical["page_break_before"]} if "page_break_before" in physical else {}),
                     "inserted_format_map": copy.deepcopy(physical.get("inserted_format_map")),
                     "part": physical.get("part", "word/document.xml"),
                     "revision_item_id": item["id"], "reviewer": item["reviewer"],
@@ -5728,12 +5740,28 @@ def verify_apply_report(
                             return (
                                 node.tag,
                                 tuple(sorted(node.attrib.items())),
-                                tuple(_ppr_structure_signature(child) for child in node),
+                                tuple(
+                                    _ppr_structure_signature(child)
+                                    for child in node
+                                    if not (node.tag == qn("pPr") and child.tag == qn("pageBreakBefore"))
+                                ),
                             )
                         paragraph_style_ok = (
                             _ppr_structure_signature(expected_ppr)
                             == _ppr_structure_signature(inserted_ppr)
                         )
+                        source_page_breaks = source_ppr.findall("w:pageBreakBefore", NS) if source_ppr is not None else []
+                        inserted_page_breaks = inserted_ppr.findall("w:pageBreakBefore", NS) if inserted_ppr is not None else []
+                        if target.get("page_break_before") is True:
+                            page_break_before_ok = (
+                                len(inserted_page_breaks) == 1
+                                and inserted_page_breaks[0].get(qn("val"), "1").casefold() not in {"0", "false", "off"}
+                            )
+                        else:
+                            page_break_before_ok = (
+                                [dict(sorted(node.attrib.items())) for node in inserted_page_breaks]
+                                == [dict(sorted(node.attrib.items())) for node in source_page_breaks]
+                            )
                         numbering_policy_ok = True
                         if numbering_policy == "none":
                             numbering_policy_ok = (
@@ -5785,6 +5813,7 @@ def verify_apply_report(
                             "paragraph_position": position_ok,
                             "anchor_text_after_approved_edits": anchor_text_after_approved_edits,
                             "paragraph_style_inherited": paragraph_style_ok,
+                            "page_break_before_preserved": page_break_before_ok,
                             "numbering_policy": numbering_policy,
                             "numbering_policy_preserved": numbering_policy_ok,
                             "inserted_run_format_preserved": run_format_ok,
@@ -5795,7 +5824,7 @@ def verify_apply_report(
                             "bookmark_name": bookmark_name,
                         }
                         result["p_idx"] = inserted_index
-                        if all((accepted_text_ok, position_ok, paragraph_style_ok, numbering_policy_ok, run_format_ok, inserted_map_matches_plan)):
+                        if all((accepted_text_ok, position_ok, paragraph_style_ok, page_break_before_ok, numbering_policy_ok, run_format_ok, inserted_map_matches_plan)):
                             result["status"] = "verified"
                         else:
                             result["reason"] = (
@@ -5805,6 +5834,7 @@ def verify_apply_report(
                                         ("accepted text", accepted_text_ok),
                                         ("before/after position", position_ok),
                                         ("paragraph style", paragraph_style_ok),
+                                        ("page_break_before", page_break_before_ok),
                                         ("inserted run formatting", run_format_ok),
                                         ("approved inserted-format map", inserted_map_matches_plan),
                                     ) if not passed
@@ -12524,6 +12554,10 @@ def cmd_compile_clean_from_marked(args):
             raise ValueError("--revision-ids must be a JSON array of revision IDs.")
         expected_revision_ids = [str(value) for value in ids]
     result = compile_clean_from_marked(marked_bytes, expected_revision_ids=expected_revision_ids)
+    clean_bytes, bookmark_cleanup = strip_internal_bookmarks_docx_bytes(result["clean_bytes"])
+    result["clean_bytes"] = clean_bytes
+    result["clean_sha256"] = hashlib.sha256(clean_bytes).hexdigest()
+    result["internal_bookmark_cleanup"] = bookmark_cleanup
     output.parent.mkdir(parents=True, exist_ok=True)
     with output.open("xb") as stream:
         stream.write(result.pop("clean_bytes"))
@@ -12533,6 +12567,47 @@ def cmd_compile_clean_from_marked(args):
     print(f"[MARKED SHA256] {result['marked_sha256']}")
     print(f"[CLEAN SHA256] {result['clean_sha256']}")
     print(f"[COMPILE REPORT] {report_path}")
+    return 0
+
+
+def cmd_strip_internal_bookmarks(args):
+    source = Path(args.input).expanduser().resolve()
+    output = Path(args.out).expanduser().resolve()
+    report_path = Path(args.report).expanduser().resolve()
+    if not source.is_file():
+        raise ValueError(f"Input DOCX does not exist: {source}")
+    if output == source or report_path in {source, output}:
+        raise ValueError("Internal bookmark cleanup input, output and report paths must be distinct.")
+    if output.exists():
+        raise FileExistsError(f"Output DOCX already exists; refusing to overwrite: {output}")
+    if report_path.exists():
+        raise FileExistsError(f"Report already exists; refusing to overwrite: {report_path}")
+
+    original = source.read_bytes()
+    input_sha256 = hashlib.sha256(original).hexdigest()
+    cleaned, cleanup = strip_internal_bookmarks_docx_bytes(original)
+    output_sha256 = hashlib.sha256(cleaned).hexdigest()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    with output.open("xb") as stream:
+        stream.write(cleaned)
+    report = {
+        "status": "cleaned" if cleanup["removed_bookmark_count"] else "no_op",
+        "input_file": str(source),
+        "output_file": str(output),
+        "input_sha256": input_sha256,
+        "output_sha256": output_sha256,
+        "removed_bookmarks": cleanup["removed_bookmarks"],
+        "removed_bookmark_names": cleanup["removed_bookmark_names"],
+        "removed_bookmark_ids": cleanup["removed_bookmark_ids"],
+        "removed_bookmark_count": cleanup["removed_bookmark_count"],
+        "preserved_native_bookmark_count": cleanup["preserved_native_bookmark_count"],
+        "modified_parts": cleanup["modified_parts"],
+    }
+    write_json_atomic(report_path, report)
+    print(f"[INTERNAL BOOKMARKS] removed={report['removed_bookmark_count']} native_preserved={report['preserved_native_bookmark_count']}")
+    print(f"[OUTPUT] {output} | {output_sha256}")
+    print(f"[REPORT] {report_path}")
     return 0
 
 
@@ -13148,6 +13223,11 @@ def build_parser():
     cc_group.add_argument("--apply-report", help="Apply report JSON chain whose input/output SHA-256 values bind this Marked DOCX.")
     cc_group.add_argument("--revision-ids", help="JSON array of exact current revision IDs; use only when independently verified.")
     cc.set_defaults(func=cmd_compile_clean_from_marked)
+    sb = sub.add_parser("strip-internal-bookmarks", help="Remove only paired Co_Reviewer internal bookmarks from a DOCX.")
+    sb.add_argument("--input", required=True)
+    sb.add_argument("--out", required=True)
+    sb.add_argument("--report", required=True)
+    sb.set_defaults(func=cmd_strip_internal_bookmarks)
     cp_plan = sub.add_parser("compile-plan", help="Compile high-level edit intents into a validated revision_plan.json.")
     cp_plan.add_argument("--intents", required=True, help="JSON file containing high-level edit intents.")
     cp_plan.add_argument("--out", default="revision_plan.json", help="Output revision_plan.json path.")

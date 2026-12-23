@@ -490,6 +490,10 @@ def compile_revision_plan(
         item_id = str(intent.get("id") or f"REV-{index:03d}")
         reviewer = str(intent.get("reviewer") or "Author").strip() or "Author"
         action = str(intent.get("action") or "replace")
+        if "page_break_before" in intent and (
+            action != "insert_paragraph" or type(intent["page_break_before"]) is not bool
+        ):
+            raise ValueError(f"{item_id}: page_break_before must be a boolean and is only valid for insert_paragraph.")
         if action not in {"replace", "insert_paragraph"}:
             raise ValueError(f"{item_id}: unsupported action {action!r}.")
         is_paragraph_insertion = action == "insert_paragraph"
@@ -630,6 +634,7 @@ def compile_revision_plan(
                 str(intent.get("numbering_policy") or ""),
                 str(intent.get("delete_drawings") or ""),
                 str(intent.get("expected_drawing_count") or ""),
+                str(intent["page_break_before"]) if "page_break_before" in intent else "inherit",
             ])
             return "TGT-" + hashlib.sha256(seed.encode("utf-8")).hexdigest()[:20]
 
@@ -703,6 +708,8 @@ def compile_revision_plan(
             })
             if intent.get("numbering_policy") is not None:
                 targets[-1]["numbering_policy"] = intent["numbering_policy"]
+            if "page_break_before" in intent:
+                targets[-1]["page_break_before"] = intent["page_break_before"]
             inserted_format_map = intent.get("inserted_format_map")
             if inserted_format_map is not None:
                 if not isinstance(inserted_format_map, list) or not inserted_format_map:

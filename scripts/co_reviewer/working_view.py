@@ -14,6 +14,7 @@ import os
 import tempfile
 import uuid
 import zipfile
+from xml.parsers import expat
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -487,6 +488,188 @@ def strip_docx_comments_bytes(payload: bytes) -> tuple[bytes, dict[str, Any]]:
         "validation": "passed",
     }
 
+
+
+def _xml_tag_end(data: bytes, start: int) -> tuple[int, bool]:
+    """Return the exclusive end offset and self-closing flag for one XML tag."""
+    quote = None
+    for index in range(start, len(data)):
+        byte = data[index]
+        if quote is not None:
+            if byte == quote:
+                quote = None
+        elif byte in (ord('"'), ord("'")):
+            quote = byte
+        elif byte == ord(">"):
+            return index + 1, data[start:index].rstrip().endswith(b"/")
+    raise WorkingViewError("DOCX_XML_TAG_TRUNCATED: could not locate an XML tag boundary.")
+
+
+def strip_internal_bookmarks_docx_bytes(payload: bytes) -> tuple[bytes, dict[str, Any]]:
+    """Remove only paired Co_Reviewer operation bookmarks, preserving all other XML bytes.
+
+    Bookmark boundaries are paired by w:id inside each Word XML part. A namespace-aware
+    parser identifies the elements; only the exact byte ranges of the paired empty tags
+    are deleted, leaving all native bookmark tags and surrounding XML bytes unchanged.
+    """
+    if not isinstance(payload, bytes) or not payload:
+        raise WorkingViewError("Internal bookmark cleanup requires non-empty DOCX bytes.")
+
+    package_changes: dict[str, bytes] = {}
+    removed_bookmarks: list[dict[str, str]] = []
+    preserved_native_bookmark_count = 0
+    modified_parts: list[str] = []
+    try:
+        with zipfile.ZipFile(io.BytesIO(payload), "r") as archive:
+            bad_member = archive.testzip()
+            if bad_member:
+                raise WorkingViewError(f"Internal bookmark cleanup found a ZIP CRC error in {bad_member}.")
+            for info in archive.infolist():
+                name = info.filename
+                if info.is_dir() or not name.startswith("word/") or not name.endswith(".xml"):
+                    continue
+                data = archive.read(info)
+                starts: list[dict[str, Any]] = []
+                ends: list[dict[str, Any]] = []
+                native_ids: set[str] = set()
+                native_count = 0
+                stack: list[dict[str, Any]] = []
+
+                def on_start(element_name, attributes):
+                    nonlocal native_count
+                    start_offset = parser.CurrentByteIndex
+                    open_end, self_closing = _xml_tag_end(data, start_offset)
+                    namespace, separator, local_name = element_name.rpartition("}")
+                    is_word_element = bool(separator and namespace == W)
+                    record = {
+                        "element_name": element_name, "kind": None, "start": start_offset,
+                        "open_end": open_end, "self_closing": self_closing,
+                        "has_child": False, "has_text": False,
+                    }
+                    if stack:
+                        for ancestor in stack:
+                            if ancestor["kind"] in {"internal_start", "bookmark_end"}:
+                                ancestor["has_child"] = True
+                    if is_word_element and local_name == "bookmarkStart":
+                        bookmark_name = attributes.get(W + "}name")
+                        bookmark_id = attributes.get(W + "}id")
+                        if isinstance(bookmark_name, str) and bookmark_name.startswith("_CR_OP_"):
+                            if not isinstance(bookmark_id, str) or not bookmark_id:
+                                raise WorkingViewError(
+                                    f"INTERNAL_BOOKMARK_UNPAIRED: {name} has an _CR_OP_* bookmarkStart without w:id."
+                                )
+                            record.update(kind="internal_start", bookmark_name=bookmark_name, bookmark_id=bookmark_id)
+                        else:
+                            native_count += 1
+                            if isinstance(bookmark_id, str):
+                                native_ids.add(bookmark_id)
+                    elif is_word_element and local_name == "bookmarkEnd":
+                        record.update(kind="bookmark_end", bookmark_id=attributes.get(W + "}id"))
+                    stack.append(record)
+                    if self_closing and record["kind"] is not None:
+                        record["end"] = open_end
+                        (starts if record["kind"] == "internal_start" else ends).append(record)
+
+                def on_end(element_name):
+                    if not stack:
+                        raise WorkingViewError(f"INTERNAL_BOOKMARK_XML_INVALID: unexpected closing element in {name}.")
+                    record = stack.pop()
+                    if record["element_name"] != element_name:
+                        raise WorkingViewError(f"INTERNAL_BOOKMARK_XML_INVALID: mismatched closing element in {name}.")
+                    if record["kind"] is None or record["self_closing"]:
+                        return
+                    close_start = parser.CurrentByteIndex
+                    close_end, close_is_empty = _xml_tag_end(data, close_start)
+                    if close_is_empty:
+                        raise WorkingViewError(f"INTERNAL_BOOKMARK_XML_INVALID: malformed closing element in {name}.")
+                    if record["has_child"] or record["has_text"]:
+                        raise WorkingViewError(
+                            f"INTERNAL_BOOKMARK_NOT_EMPTY: {name} contains a non-empty bookmark boundary element."
+                        )
+                    record["end"] = close_end
+                    (starts if record["kind"] == "internal_start" else ends).append(record)
+
+                def on_text(value):
+                    if value.strip():
+                        for ancestor in stack:
+                            if ancestor["kind"] in {"internal_start", "bookmark_end"}:
+                                ancestor["has_text"] = True
+
+                parser = expat.ParserCreate(namespace_separator="}")
+                parser.StartElementHandler = on_start
+                parser.EndElementHandler = on_end
+                parser.CharacterDataHandler = on_text
+                try:
+                    parser.Parse(data, True)
+                except WorkingViewError:
+                    raise
+                except expat.ExpatError as exc:
+                    raise WorkingViewError(f"INTERNAL_BOOKMARK_XML_INVALID: {name}: {exc}") from exc
+                if stack:
+                    raise WorkingViewError(f"INTERNAL_BOOKMARK_XML_INVALID: unclosed element in {name}.")
+
+                start_by_id: dict[str, list[dict[str, Any]]] = {}
+                end_by_id: dict[str, list[dict[str, Any]]] = {}
+                for row in starts:
+                    start_by_id.setdefault(row["bookmark_id"], []).append(row)
+                for row in ends:
+                    if isinstance(row.get("bookmark_id"), str):
+                        end_by_id.setdefault(row["bookmark_id"], []).append(row)
+
+                remove_ranges: list[tuple[int, int]] = []
+                for bookmark_id, internal_rows in start_by_id.items():
+                    if len(internal_rows) != 1:
+                        names = [row["bookmark_name"] for row in internal_rows]
+                        raise WorkingViewError(
+                            f"INTERNAL_BOOKMARK_UNPAIRED: duplicate _CR_OP_* bookmarkStart id {bookmark_id!r} in {name}: {names!r}."
+                        )
+                    if bookmark_id in native_ids:
+                        raise WorkingViewError(
+                            f"INTERNAL_BOOKMARK_ID_COLLISION: id {bookmark_id!r} is also used by a native bookmark in {name}."
+                        )
+                    matching_ends = end_by_id.get(bookmark_id, [])
+                    if len(matching_ends) != 1:
+                        raise WorkingViewError(
+                            f"INTERNAL_BOOKMARK_UNPAIRED: {internal_rows[0]['bookmark_name']!r} id {bookmark_id!r} "
+                            f"has {len(matching_ends)} matching bookmarkEnd element(s) in {name}; expected exactly one."
+                        )
+                    start_row, end_row = internal_rows[0], matching_ends[0]
+                    remove_ranges.extend(((start_row["start"], start_row["end"]), (end_row["start"], end_row["end"])))
+                    removed_bookmarks.append({"part": name, "name": start_row["bookmark_name"], "id": bookmark_id})
+
+                preserved_native_bookmark_count += native_count
+                if remove_ranges:
+                    updated = data
+                    for range_start, range_end in sorted(remove_ranges, reverse=True):
+                        updated = updated[:range_start] + updated[range_end:]
+                    package_changes[name] = updated
+                    modified_parts.append(name)
+    except WorkingViewError:
+        raise
+    except (OSError, zipfile.BadZipFile, KeyError) as exc:
+        raise WorkingViewError(f"Cannot safely inspect DOCX for internal bookmarks: {exc}") from exc
+
+    report = {
+        "removed_bookmarks": removed_bookmarks,
+        "removed_bookmark_names": [row["name"] for row in removed_bookmarks],
+        "removed_bookmark_ids": [row["id"] for row in removed_bookmarks],
+        "removed_bookmark_count": len(removed_bookmarks),
+        "preserved_native_bookmark_count": preserved_native_bookmark_count,
+        "modified_parts": modified_parts,
+    }
+    if not package_changes:
+        return payload, report
+
+    output = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(payload), "r") as source_archive:
+        with zipfile.ZipFile(output, "w") as destination_archive:
+            destination_archive.comment = source_archive.comment
+            for info in source_archive.infolist():
+                member_data = source_archive.read(info)
+                if info.filename in package_changes:
+                    member_data = package_changes[info.filename]
+                destination_archive.writestr(info, member_data)
+    return output.getvalue(), report
 
 def accepted_view_docx_bytes(payload: bytes) -> bytes:
     """Return an in-memory accepted-revisions projection without leaving artifacts behind."""
