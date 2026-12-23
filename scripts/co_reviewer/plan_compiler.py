@@ -363,36 +363,52 @@ def _format_segments_from_ops(
     operations: list[dict[str, Any]],
     plain_replace: str,
 ) -> list[dict[str, Any]]:
-    """Reduce format operations to non-overlapping character-range segments."""
+    """Reduce format operations to non-overlapping segments; conflicts fail closed."""
     if not plain_replace:
         return []
     per_char: list[dict[str, Any]] = [{} for _ in plain_replace]
-    for op in operations:
+    owners: list[dict[str, tuple[Any, int, str]]] = [{} for _ in plain_replace]
+    aliases = {"italic": "i", "i": "i", "bold": "b", "b": "b",
+               "vertical_alignment": "vertAlign", "vertAlign": "vertAlign"}
+    for operation_index, op in enumerate(operations):
         if not isinstance(op, dict):
             continue
         find = op.get("find")
         properties = op.get("properties") or {}
         if not isinstance(find, str) or not find:
             continue
+        if not isinstance(properties, Mapping):
+            raise ValueError(f"FORMAT_OPERATION_INVALID: operation_index={operation_index} properties must be an object.")
         offset = op.get("_offset", op.get("scope_offset"))
         if offset is None and plain_replace.count(find) == 1:
             offset = plain_replace.index(find)
-        if not isinstance(offset, int):
+        if not isinstance(offset, int) or isinstance(offset, bool):
             continue
-        for index in range(offset, min(offset + len(find), len(plain_replace))):
-            per_char[index].update(properties)
+        if offset < 0 or offset + len(find) > len(plain_replace):
+            raise ValueError(f"FORMAT_OPERATION_INVALID: operation_index={operation_index} range=[{offset},{offset + len(find)}) exceeds replacement length {len(plain_replace)}.")
+        for index in range(offset, offset + len(find)):
+            for raw_name, value in properties.items():
+                name = aliases.get(str(raw_name), str(raw_name))
+                prior = owners[index].get(name)
+                if prior is not None and prior[0] != value:
+                    raise ValueError(
+                        "FORMAT_OPERATION_OVERLAP_CONFLICT: "
+                        f"character_offset={index}, property={name}, "
+                        f"operation_index={prior[1]} value={prior[0]!r}, "
+                        f"operation_index={operation_index} value={value!r}."
+                    )
+                if prior is None:
+                    owners[index][name] = (value, operation_index, str(raw_name))
+                    per_char[index][str(raw_name)] = value
     segments: list[dict[str, Any]] = []
     start = 0
     current = per_char[0]
     for index in range(1, len(plain_replace) + 1):
         if index == len(plain_replace) or per_char[index] != current:
             if current:
-                segments.append({
-                    "start": start, "end": index, "properties": dict(current),
-                })
+                segments.append({"start": start, "end": index, "properties": dict(current)})
             if index < len(plain_replace):
-                start = index
-                current = per_char[index]
+                start, current = index, per_char[index]
     return segments
 
 

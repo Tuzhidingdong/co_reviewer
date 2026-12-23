@@ -122,6 +122,13 @@ For each selected item, the Supervisor determines a structured `disposition` (`m
 
 The XML inventory provides stable part/paragraph/paraId coordinates, not rendered page and line numbers. Word pagination and line wrapping depend on layout. Do not invent page/line values from XML; obtain them only after rendering/layout inspection in Word or report stable paragraph coordinates. Decide whether work belongs in Manuscript, SI, Reply only, multiple documents, no change or requires clarification. Cite supplied evidence. Routine decisions proceed automatically after the Plan/Coverage checks; unresolved material decisions pause for the author. Never infer scientific results or invent edits.
 
+For exact Run boundaries and local formatting, use the read-only `inspect-runs` command before preparing `replacement_format_map` or `format_operations`:
+```powershell
+python scripts/co_reviewer_cli.py inspect-runs --docx input.docx --paragraph p000123 --find "exact span"
+python scripts/co_reviewer_cli.py inspect-runs --docx input.docx --contains "unique paragraph text" --out run_map.json
+```
+The JSON includes Run offsets, direct bold/italic/script properties, complex boundaries and exact `source_offset` mappings. Paragraph indices are 1-based; source offsets are 0-based. The command never modifies the DOCX.
+
 ### Stage 1.5 — Historical revision baseline and target-scoped resolution
 
 Start-CoReviewerRound.ps1 also runs revision-baseline on each copied Reviewers/Manuscript/SI DOCX and records the report paths and hashes in round_manifest.json. The command is zero-model-call and never modifies the source. Inspect reports/Manuscript_revision_baseline.json and, when present, reports/SI_revision_baseline.json before semantic discovery or any edit.

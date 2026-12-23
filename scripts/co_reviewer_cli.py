@@ -17,6 +17,7 @@ import uuid
 import zipfile
 from collections import defaultdict
 from datetime import datetime, timezone
+from types import MappingProxyType
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, Mapping
@@ -36,6 +37,7 @@ from co_reviewer.document_engine import (
     reliable_replacement_flags, mapped_script_alignments,
     _direct_format_flags, _applicable_format_flags,
     authorized_ranges_from_format_operations,
+    validate_replacement_format_map_in_paragraph,
 )
 from co_reviewer.identity import (
     sha256_file, canonical_fingerprint, revision_targets_fingerprint,
@@ -2943,6 +2945,360 @@ def _schedule_plan_item_dependencies(
     return scheduled, dependencies
 
 
+
+def _preflight_check_operation_conflicts(
+    revision_item_id: str, target_index: int, target: Mapping[str, Any],
+    operations: list[Mapping[str, Any]], replacement: str,
+) -> dict[tuple[int, str], tuple[Any, int]]:
+    aliases = {"italic": "i", "i": "i", "bold": "b", "b": "b",
+               "vertical_alignment": "vertAlign", "vertAlign": "vertAlign"}
+    assigned: dict[tuple[int, str], tuple[Any, int]] = {}
+    conflicts = []
+    for op_index, op in enumerate(operations):
+        token, props = op.get("find") or op.get("token"), op.get("properties")
+        if not isinstance(token, str) or not token or not isinstance(props, Mapping):
+            continue
+        offset = op.get("scope_offset")
+        if op.get("scope_find") == replacement and isinstance(offset, int) and not isinstance(offset, bool):
+            if offset < 0 or replacement[offset:offset + len(token)] != token:
+                continue
+        elif op.get("scope_find") is None and op.get("scope_offset") is None:
+            found = [m.start() for m in re.finditer(re.escape(token), replacement)]
+            if len(found) != 1:
+                continue
+            offset = found[0]
+        else:
+            continue
+        for pos in range(offset, offset + len(token)):
+            for raw_name, value in props.items():
+                name = aliases.get(str(raw_name), str(raw_name))
+                previous = assigned.get((pos, name))
+                if previous is not None and previous[0] != value:
+                    conflicts.append(
+                        f"revision_item_id={revision_item_id} target_index={target_index} "
+                        f"character_offset={pos} property={name} "
+                        f"operation_index={previous[1]} value={previous[0]!r} conflicts with "
+                        f"operation_index={op_index} value={value!r}"
+                    )
+                else:
+                    assigned[(pos, name)] = (value, op_index)
+    if conflicts:
+        raise ValueError("PREFLIGHT_FORMAT_CONFLICT: " + "; ".join(conflicts[:12]))
+    return assigned
+
+
+def _preflight_reject_mapped_format_conflicts(
+    plan: Mapping[str, Any], revision_item_id: str, target_index: int,
+    target: Mapping[str, Any],
+    source_paragraph_cache: dict[tuple[str, str], tuple[ET.Element, ...]] | None = None,
+) -> None:
+    replacement, find = target.get("replace"), target.get("find")
+    format_map = target.get("replacement_format_map")
+    operations = _scoped_format_operations(plan, revision_item_id, target_index, target)
+    _preflight_check_operation_conflicts(
+        revision_item_id, target_index, target, operations,
+        replacement if isinstance(replacement, str) else "",
+    )
+    if not isinstance(replacement, str) or not isinstance(find, str) or not isinstance(format_map, list):
+        return
+    part = safe_part(str(target.get("part", "word/document.xml")))
+    p_idx, input_file = target.get("p_idx"), target.get("input_file")
+    if not isinstance(input_file, str) or not input_file or not isinstance(p_idx, int) or isinstance(p_idx, bool):
+        raise ValueError(
+            f"PREFLIGHT_FORMAT_CONFLICT: revision_item_id={revision_item_id} "
+            f"target_index={target_index} replacement_format_map requires input_file and exact zero-based p_idx."
+        )
+    try:
+        cache = source_paragraph_cache if source_paragraph_cache is not None else {}
+        cache_key = (str(Path(input_file).expanduser().resolve()), part)
+        if cache_key not in cache:
+            with zipfile.ZipFile(Path(input_file).expanduser(), "r") as archive:
+                root = parse_xml(archive.read(part))
+            paragraphs = (
+                root.findall(".//w:body//w:p", NS)
+                if part == "word/document.xml"
+                else root.findall(".//w:p", NS)
+            )
+            # Retain only the immutable sequence for this Preflight call. The
+            # paragraph nodes are consumed read-only by the format-map validator.
+            cache[cache_key] = tuple(paragraphs)
+        paragraph = cache[cache_key][p_idx]
+        script_authorized = any(
+            isinstance(operation.get("properties"), Mapping)
+            and operation["properties"].get("vertAlign") in {"baseline", "superscript", "subscript"}
+            for operation in operations
+        )
+        if not script_authorized:
+            for character in replacement:
+                try:
+                    if _script_character(character):
+                        script_authorized = True
+                        break
+                except ValueError:
+                    continue
+        authorized_ranges = authorized_ranges_from_format_operations(operations, replacement)
+        validate_replacement_format_map_in_paragraph(
+            paragraph, find, replacement, format_map,
+            allow_script_inheritance=script_authorized,
+            authorized_ranges=authorized_ranges,
+        )
+    except (OSError, KeyError, IndexError, ValueError, zipfile.BadZipFile, ET.XMLSyntaxError) as exc:
+        detail = str(exc)
+        match = re.search(
+            r"segment \[(\d+),(\d+)\) maps to source offset (\d+) whose Run carries ([^;]+)",
+            detail,
+        )
+        if match:
+            start, end, source_offset, inherited = match.groups()
+            inherited_names = [
+                {"i": "italic", "b": "bold", "iCs": "complex-script italic", "bCs": "complex-script bold"}.get(
+                    flag.strip(), flag.strip()
+                )
+                for flag in inherited.split(",")
+            ]
+            detail = (
+                f"character_offset=[{start},{end}) source_offset={source_offset} "
+                f"expected_from_exact_character_correspondence=baseline "
+                f"source_run_inherited={inherited_names}; {detail}"
+            )
+        raise ValueError(
+            f"PREFLIGHT_FORMAT_CONFLICT: revision_item_id={revision_item_id} "
+            f"target_index={target_index}; {detail}; refine the exact replacement_format_map "
+            "segment, or add an explicitly authorized scoped FormatChange only for the intended characters."
+        ) from exc
+
+
+
+def _preflight_verify_prepared_formats(
+    plan: Mapping[str, Any], grouped: Mapping[tuple[str, str], list[dict[str, Any]]],
+    prepared: list[dict[str, Any]],
+) -> None:
+    item_map = {str(x.get("id")): x for x in plan.get("revision_items", []) if isinstance(x, Mapping)}
+    for ((input_file, _output_file), edits), prepared_entry in zip(grouped.items(), prepared):
+        results = prepared_entry.get("report", {}).get("results", [])
+        if len(results) != len(edits):
+            raise ValueError("Preflight format preview result count mismatch.")
+        source_bytes = Path(input_file).expanduser().read_bytes()
+        marked_bytes = prepared_entry.get("payload")
+        if not isinstance(marked_bytes, bytes):
+            raise ValueError("Preflight prepared DOCX bytes are missing.")
+        # Apply strips Word comment package data before writing the Marked
+        # delivery. Preview the exact same Marked representation before deriving
+        # its accepted Clean view, so Preflight and Verify audit equivalent bytes.
+        delivery_marked_bytes, _comment_hygiene = strip_docx_comments_bytes(marked_bytes)
+        clean_bytes = accepted_view_docx_bytes(delivery_marked_bytes)
+        payloads = {
+            "source": source_bytes,
+            "marked": delivery_marked_bytes,
+            "clean": clean_bytes,
+        }
+        paragraph_cache: dict[tuple[str, str], tuple[ET.Element, ...]] = {}
+
+        def _paragraphs(kind: str, part_name: str) -> tuple[ET.Element, ...]:
+            cache_key = (kind, part_name)
+            if cache_key not in paragraph_cache:
+                with zipfile.ZipFile(io.BytesIO(payloads[kind]), "r") as archive:
+                    root = parse_xml(archive.read(part_name))
+                selector = ".//w:body//w:p" if part_name == "word/document.xml" else ".//w:p"
+                paragraph_cache[cache_key] = tuple(root.findall(selector, NS))
+            return paragraph_cache[cache_key]
+
+        for edit_index, (edit, result) in enumerate(zip(edits, results)):
+            if edit.get("action") == "insert_paragraph":
+                continue
+            item_id = str(edit.get("revision_item_id") or "")
+            item = item_map.get(item_id)
+            if item is None:
+                raise ValueError(f"Preflight cannot resolve revision_item_id={item_id}.")
+            declared_target_index = edit.get("target_index")
+            target_id = edit.get("target_id")
+            operation_id = edit.get("operation_id")
+            if (
+                isinstance(declared_target_index, int)
+                and not isinstance(declared_target_index, bool)
+                and 0 <= declared_target_index < len(item.get("targets", []))
+            ):
+                logical_targets = [
+                    (declared_target_index, item["targets"][declared_target_index])
+                ]
+            else:
+                # Compatibility for prepared records created before target_index
+                # was included in the no-write Preflight edit contract.
+                logical_targets = list(enumerate(item.get("targets", [])))
+            candidates = [
+                (target_index, physical)
+                for target_index, logical in logical_targets
+                for physical in _physical_target_views(logical)
+            ]
+
+            def _path_matches(candidate: Any, actual: str) -> bool:
+                if not isinstance(candidate, str) or not candidate:
+                    return False
+                try:
+                    return _canonical_artifact_path(candidate) == _canonical_artifact_path(actual)
+                except (OSError, TypeError, ValueError):
+                    return False
+
+            candidates = [
+                (target_index, physical)
+                for target_index, physical in candidates
+                if physical.get("document") == edit.get("document")
+                and _path_matches(physical.get("input_file"), input_file)
+                and _path_matches(physical.get("output_file"), _output_file)
+                and physical.get("part", "word/document.xml") == edit.get("part", "word/document.xml")
+                and physical.get("p_idx") == edit.get("p_idx")
+                and physical.get("find") == edit.get("find")
+                and physical.get("replace") == edit.get("replace")
+            ]
+            if isinstance(target_id, str) and target_id:
+                candidates = [
+                    (target_index, physical)
+                    for target_index, physical in candidates
+                    if physical.get("target_id", f"{item_id}:{target_index}") == target_id
+                ]
+            if operation_id:
+                candidates = [
+                    (target_index, physical)
+                    for target_index, physical in candidates
+                    if physical.get("operation_id") == operation_id
+                ]
+            elif any(physical.get("operation_id") for _target_index, physical in candidates):
+                candidates = []
+            if len(candidates) != 1:
+                raise ValueError(
+                    f"Preflight target mapping ambiguous: revision_item_id={item_id} "
+                    f"target_id={target_id!r} operation_id={edit.get('operation_id')!r}."
+                )
+            target_index, physical = candidates[0]
+            scoped_ops = _scoped_format_operations(plan, item_id, target_index, physical)
+            part = safe_part(str(edit.get("part", "word/document.xml")))
+            # Source coordinates are bound to the original DOCX. Prepared
+            # result coordinates point into the evolving output document and
+            # can differ after paragraph insertions.
+            source_p_idx = edit.get("p_idx", result.get("p_idx"))
+            output_p_idx = source_p_idx
+            if isinstance(output_p_idx, int) and not isinstance(output_p_idx, bool) and output_p_idx >= 0:
+                inserted_positions = [
+                    row.get("inserted_p_idx")
+                    for row in results
+                    if row.get("action") == "insert_paragraph"
+                    and isinstance(row.get("inserted_p_idx"), int)
+                    and not isinstance(row.get("inserted_p_idx"), bool)
+                    and row.get("inserted_p_idx") >= 0
+                ]
+                # Insert positions are resolved against the final output
+                # package. Solve the monotonic index equation so insertions
+                # both before and after this edit's sequence position are
+                # accounted for, without counting paragraphs inserted after it.
+                for _ in range(len(inserted_positions) + 1):
+                    shifted = source_p_idx + sum(
+                        1 for inserted_p_idx in inserted_positions
+                        if inserted_p_idx <= output_p_idx
+                    )
+                    if shifted == output_p_idx:
+                        break
+                    output_p_idx = shifted
+            try:
+                # Match Verify's source/Marked/Clean paragraph coordinates exactly,
+                # but parse each package part once per (kind, part) in this group.
+                para_sets = [
+                    _paragraphs(kind, part)
+                    for kind in ("source", "marked", "clean")
+                ]
+                if (
+                    not isinstance(source_p_idx, int) or isinstance(source_p_idx, bool)
+                    or source_p_idx < 0 or source_p_idx >= len(para_sets[0])
+                    or not isinstance(output_p_idx, int) or isinstance(output_p_idx, bool)
+                    or output_p_idx < 0 or output_p_idx >= len(para_sets[1])
+                    or output_p_idx >= len(para_sets[2])
+                ):
+                    raise IndexError(
+                        f"source_p_idx={source_p_idx!r}, output_p_idx={output_p_idx!r} is outside preview paragraph ranges"
+                    )
+                source_para = para_sets[0][source_p_idx]
+                marked_para = para_sets[1][output_p_idx]
+                clean_para = para_sets[2][output_p_idx]
+            except (OSError, KeyError, IndexError, ValueError, zipfile.BadZipFile, ET.XMLSyntaxError) as exc:
+                raise ValueError(f"Preflight cannot parse prepared format preview for revision_item_id={item_id} target_index={target_index}: {exc}") from exc
+            # Keep Pass-2 aggregation and the target object aligned with Verify.
+            character_ops = list(scoped_ops)
+            for sibling_index, sibling in enumerate(item.get("targets", [])):
+                if sibling_index == target_index or not isinstance(sibling, Mapping):
+                    continue
+                if (
+                    sibling.get("find") != physical.get("replace")
+                    or sibling.get("replace") != physical.get("replace")
+                ):
+                    continue
+                if (
+                    sibling.get("document") != physical.get("document")
+                    or sibling.get("part", "word/document.xml")
+                    != physical.get("part", "word/document.xml")
+                    or sibling.get("p_idx") != physical.get("p_idx")
+                ):
+                    continue
+                sibling_ops = sibling.get("format_operations", [])
+                if isinstance(sibling_ops, list):
+                    character_ops.extend(
+                        copy.deepcopy(row) for row in sibling_ops
+                        if isinstance(row, Mapping)
+                    )
+
+            if (
+                physical.get("find") == physical.get("replace")
+                and isinstance(physical.get("applies_to_target_index"), int)
+                and not physical.get("format_operation_contract")
+            ):
+                char_check = {
+                    "checked": False, "status": "NOT_APPLICABLE",
+                    "passed": True, "checked_characters": 0,
+                    "violations": [], "unverified": [],
+                    "affected_document": physical.get("document"),
+                    "paragraph_anchor": physical.get("p_idx"),
+                }
+            else:
+                char_check = verify_character_format_integrity(
+                    source_para, marked_para, clean_para, physical,
+                    authorized_format_operations=character_ops,
+                )
+
+            script_source = _linked_script_source_target(plan, item_id, target_index, physical)
+            script_target = dict(physical)
+            for field in ("find", "replace", "replacement_format_map"):
+                if field in script_source:
+                    script_target[field] = script_source.get(field)
+            # Match verify_apply_report: script integrity receives only the
+            # target-scoped operation set (including explicitly linked targets).
+            # The broader character_ops compatibility aggregation is reserved for
+            # verify_character_format_integrity on both paths.
+            script_check = verify_script_integrity(
+                source_para, marked_para, clean_para, script_target,
+                authorized_format_operations=scoped_ops,
+            )
+            contract_check = verify_format_operation_contract(
+                source_para, marked_para, clean_para, physical,
+            )
+            if (char_check.get("status") not in {"PASS", "NOT_APPLICABLE"}
+                    or not script_check.get("passed") or not contract_check.get("passed")):
+                detail = [
+                    f"character_offset={x.get('offset')} expected={x.get('expected_format')} actual={x.get('actual_format')}"
+                    for x in char_check.get("violations", [])[:4]
+                ] + list(char_check.get("unverified", [])[:2])
+                if not script_check.get("passed"):
+                    detail.append(script_check.get("failure_reason") or "script range conflict")
+                    detail.extend(f"script_offset={x.get('offset')} expected={x.get('expected_vertAlign')} actual={x.get('actual_vertAlign')}" for x in script_check.get("lost_tokens", [])[:4])
+                if not contract_check.get("passed"):
+                    detail.extend(
+                        str(x.get("reason", x)) if isinstance(x, Mapping) else str(x)
+                        for x in (contract_check.get("violations") or contract_check.get("unverified") or [])[:4]
+                    )
+                raise ValueError(
+                    "PREFLIGHT_FORMAT_INTEGRITY_BLOCKED: "
+                    f"revision_item_id={item_id} target_index={target_index}; " + "; ".join(detail[:8]) +
+                    "; refine replacement_format_map segmentation, or authorize one exact single-target format_operations scope. Verify remains independent."
+                )
+
+
 def preflight_plan(plan: dict[str, Any], author: str = "Co_Reviewer Preflight") -> dict[str, Any]:
     """Validate eligible anchors and bind each target to its source DOCX version without writing DOCX files."""
     errors = validate_plan(plan, require_approval=False, check_approval_integrity=False)
@@ -2973,6 +3329,9 @@ def preflight_plan(plan: dict[str, Any], author: str = "Co_Reviewer Preflight") 
     composite_targets = []
     composite_extra = 0
     source_hash_cache: dict[str, str] = {}
+    # One read-only source paragraph snapshot per input DOCX part for this
+    # Preflight invocation; never shared with Apply or independent Verify.
+    source_paragraph_cache: dict[tuple[str, str], tuple[ET.Element, ...]] = {}
     for item in eligible_items:
         for target_index, target in enumerate(item["targets"]):
             target_refs.append((item, target))
@@ -3015,6 +3374,10 @@ def preflight_plan(plan: dict[str, Any], author: str = "Co_Reviewer Preflight") 
                 })
                 composite_extra += len(physical_views) - 1
             for physical in physical_views:
+                _preflight_reject_mapped_format_conflicts(
+                    plan, str(item["id"]), target_index, physical,
+                    source_paragraph_cache=source_paragraph_cache,
+                )
                 edit = {
                     "find": physical["find"], "replace": physical["replace"],
                     "action": physical.get("action", "replace"),
@@ -3025,9 +3388,13 @@ def preflight_plan(plan: dict[str, Any], author: str = "Co_Reviewer Preflight") 
                     "part": physical.get("part", "word/document.xml"),
                     "revision_item_id": item["id"], "reviewer": item["reviewer"],
                     "target_id": physical.get("target_id", f"{item['id']}:{target_index}"),
+                    # Exact Plan coordinate; physical segments of a composite
+                    # may intentionally share one logical target_id.
+                    "target_index": target_index,
                     "supersedes_target_ids": list(physical.get("supersedes_target_ids", [])),
                     "repair_class": physical.get("repair_class"),
                     "document": physical["document"], "location": physical.get("location", ""),
+                    "location_phrase": physical.get("location_phrase"),
                     "operation_id": physical.get("operation_id"),
                     "source_comment_ids": list(physical.get("source_comment_ids", [])),
                     "instruction_requirement_ids": list(physical.get("instruction_requirement_ids", [])),
@@ -3048,16 +3415,15 @@ def preflight_plan(plan: dict[str, Any], author: str = "Co_Reviewer Preflight") 
                     "source_sha256": physical.get("source_sha256") or _cached_sha256(physical["input_file"], source_hash_cache),
                 }
                 scoped_ops = _scoped_format_operations(plan, item["id"], target_index, physical)
-                if scoped_ops:
-                    edit["verification_format_operations"] = scoped_ops
+                # Keep Pass-1 preparation inputs aligned with Apply. In
+                # particular, do not pass a Pass-2-only script alignment map:
+                # prepare_document derives source-script correspondence from
+                # replacement_format_map, then executes the authorized Pass-2
+                # FormatChanges. A sparse override here would baseline unrelated
+                # mapped source-script Runs that Apply correctly preserves.
                 edit["authorized_ranges"] = authorized_ranges_from_format_operations(
                     scoped_ops, str(physical.get("replace", ""))
                 )
-                scoped_alignments = _scoped_script_alignments(
-                    scoped_ops, replacement=str(physical.get("replace", ""))
-                )
-                if scoped_alignments:
-                    edit["script_alignments"] = scoped_alignments
                 if "p_idx" in physical:
                     edit["p_idx"] = physical["p_idx"]
                 grouped[(physical["input_file"], physical["output_file"])].append(edit)
@@ -3112,6 +3478,8 @@ def preflight_plan(plan: dict[str, Any], author: str = "Co_Reviewer Preflight") 
     prepared = []
     for (inp, out), edits in grouped.items():
         prepared.append(prepare_document(inp, out, edits, author))
+
+    _preflight_verify_prepared_formats(plan, grouped, prepared)
 
     # Generate each operation's unique final-text locator during Preflight.
     from co_reviewer.word_pdf_mapper import build_unique_location_phrase
@@ -3588,29 +3956,29 @@ def _untracked_paragraph_text(paragraph: ET.Element) -> str:
     return "".join(output)
 
 
-def _tracked_text_parts(archive: zipfile.ZipFile) -> dict[str, list[str]]:
-    """Read text-bearing Word parts used by the DOCX inventory."""
+def _tracked_text_parts(archive: zipfile.ZipFile | Mapping[str, bytes]) -> dict[str, list[str]]:
+    """Read supported text-bearing Word parts from a ZIP or immutable byte map."""
     result: dict[str, list[str]] = {}
-    for name in archive.namelist():
+    names = archive.keys() if isinstance(archive, Mapping) else archive.namelist()
+    for name in names:
         if not name.startswith("word/") or not name.endswith(".xml"):
             continue
-        if not (
-            name == "word/document.xml"
-            or re.fullmatch(r"word/(?:header|footer)\d+\.xml", name)
-            or name in {"word/footnotes.xml", "word/endnotes.xml"}
-        ):
+        if not (name == "word/document.xml"
+                or re.fullmatch(r"word/(?:header|footer)\d+\.xml", name)
+                or name in {"word/footnotes.xml", "word/endnotes.xml"}):
             continue
-        root = parse_xml(archive.read(name))
-        paragraphs = (
-            root.findall(".//w:body//w:p", NS)
-            if name == "word/document.xml"
-            else root.findall(".//w:p", NS)
-        )
+        payload = archive[name] if isinstance(archive, Mapping) else archive.read(name)
+        root = parse_xml(payload)
+        paragraphs = root.findall(".//w:body//w:p", NS) if name == "word/document.xml" else root.findall(".//w:p", NS)
         result[name] = [_untracked_paragraph_text(paragraph) for paragraph in paragraphs]
     return result
 
 
-def audit_untracked_text_changes(apply_reports: list[dict[str, Any]]) -> dict[str, Any]:
+def audit_untracked_text_changes(
+    apply_reports: list[dict[str, Any]],
+    *,
+    readonly_docx_loader=None,
+) -> dict[str, Any]:
     """Detect text changed outside native Track Changes in every applied DOCX output."""
     violations: list[dict[str, Any]] = []
     documents_checked = 0
@@ -3633,11 +4001,17 @@ def audit_untracked_text_changes(apply_reports: list[dict[str, Any]]) -> dict[st
         source_path = Path(input_file).expanduser()
         output_path = Path(output_file).expanduser()
         try:
-            with zipfile.ZipFile(source_path, "r") as source_archive:
-                source_parts = _tracked_text_parts(source_archive)
-            with zipfile.ZipFile(output_path, "r") as output_archive:
-                output_parts = _tracked_text_parts(output_archive)
-        except (OSError, KeyError, zipfile.BadZipFile, ET.XMLSyntaxError) as exc:
+            if callable(readonly_docx_loader):
+                source_snapshot = readonly_docx_loader(source_path, include_clean=False)
+                output_snapshot = readonly_docx_loader(output_path, include_clean=False)
+                source_parts = _tracked_text_parts(source_snapshot["raw_parts"])
+                output_parts = _tracked_text_parts(output_snapshot["raw_parts"])
+            else:
+                with zipfile.ZipFile(source_path, "r") as source_archive:
+                    source_parts = _tracked_text_parts(source_archive)
+                with zipfile.ZipFile(output_path, "r") as output_archive:
+                    output_parts = _tracked_text_parts(output_archive)
+        except (OSError, KeyError, ValueError, zipfile.BadZipFile, ET.XMLSyntaxError) as exc:
             violations.append({
                 "input_file": str(source_path),
                 "output_file": str(output_path),
@@ -5034,12 +5408,50 @@ def verify_apply_report(
     apply_reports: list[dict[str, Any]],
     *,
     expected_target_refs: list[tuple[str, int]] | None = None,
+    _use_readonly_cache: bool = True,
 ) -> dict[str, Any]:
     """Mechanically verify each planned Track Changes edit in its generated DOCX.
 
     When ``expected_target_refs`` is supplied (instruction-based lifecycle),
     every authorized target is verified regardless of the Plan's stored status.
     """
+    readonly_docx_cache: dict[tuple[str, str], dict[str, Any]] = {}
+    verified_disk_hashes: dict[str, str] = {}
+
+    def readonly_docx_snapshot(path: str | Path, *, include_clean: bool = False) -> dict[str, Any]:
+        resolved = Path(path).expanduser().resolve()
+        key_path = str(resolved)
+        digest = verified_disk_hashes.get(key_path)
+        if digest is None:
+            if not resolved.is_file():
+                raise FileNotFoundError(f"Verify DOCX is missing: {resolved}")
+            digest = sha256_file(resolved)
+            verified_disk_hashes[key_path] = digest
+        cache_key = (key_path, digest)
+        snapshot = readonly_docx_cache.get(cache_key) if _use_readonly_cache else None
+        if snapshot is None:
+            raw_bytes = resolved.read_bytes()
+            if hashlib.sha256(raw_bytes).hexdigest() != digest:
+                raise ValueError(f"Verify DOCX changed while its snapshot was loaded: {resolved}")
+            with zipfile.ZipFile(io.BytesIO(raw_bytes), "r") as archive:
+                bad = archive.testzip()
+                if bad:
+                    raise ValueError(f"ZIP CRC error in {bad}")
+                raw_parts = {name: archive.read(name) for name in archive.namelist()
+                             if name.startswith("word/") and name.endswith(".xml")}
+            snapshot = {"path":key_path,"sha256":digest,"raw_bytes":raw_bytes,
+                        "raw_parts":MappingProxyType(raw_parts),"clean_bytes":None,"clean_parts":None}
+            if _use_readonly_cache:
+                readonly_docx_cache[cache_key] = snapshot
+        if include_clean and snapshot["clean_bytes"] is None:
+            clean_bytes = accepted_view_docx_bytes(snapshot["raw_bytes"])
+            with zipfile.ZipFile(io.BytesIO(clean_bytes), "r") as archive:
+                clean_parts = {name: archive.read(name) for name in archive.namelist()
+                               if name.startswith("word/") and name.endswith(".xml")}
+            snapshot["clean_bytes"] = clean_bytes
+            snapshot["clean_parts"] = MappingProxyType(clean_parts)
+        return snapshot
+
     report_index = {}
     for document_report in apply_reports:
         output_path = str(Path(document_report.get("output_file", "")).expanduser().resolve())
@@ -5128,13 +5540,10 @@ def verify_apply_report(
                     results.append(result)
                     continue
                 try:
-                    with zipfile.ZipFile(source, "r") as archive:
-                        bad_member = archive.testzip()
-                        if bad_member:
-                            raise ValueError(f"ZIP CRC error in {bad_member}")
-                        if part not in archive.namelist():
-                            raise ValueError(f"Word XML part is missing: {part}")
-                        root = parse_xml(archive.read(part))
+                    marked_snapshot = readonly_docx_snapshot(source, include_clean=True)
+                    if part not in marked_snapshot["raw_parts"]:
+                        raise ValueError(f"Word XML part is missing: {part}")
+                    root = parse_xml(marked_snapshot["raw_parts"][part])
                     paragraphs = root.findall(".//w:body//w:p", NS) if part == "word/document.xml" else root.findall(".//w:p", NS)
                     p_idx = edit.get("p_idx")
 
@@ -5150,10 +5559,10 @@ def verify_apply_report(
                         raise ValueError(
                             f"Source DOCX is missing; exact target-position verification cannot run: {input_path}"
                         )
-                    with zipfile.ZipFile(input_path, "r") as source_archive:
-                        if part not in source_archive.namelist():
-                            raise ValueError(f"Source Word XML part is missing: {part}")
-                        source_root = parse_xml(source_archive.read(part))
+                    source_snapshot = readonly_docx_snapshot(input_path, include_clean=False)
+                    if part not in source_snapshot["raw_parts"]:
+                        raise ValueError(f"Source Word XML part is missing: {part}")
+                    source_root = parse_xml(source_snapshot["raw_parts"][part])
                     source_paragraphs = (
                         source_root.findall(".//w:body//w:p", NS)
                         if part == "word/document.xml"
@@ -5594,13 +6003,13 @@ def verify_apply_report(
                     )
                     clean_paragraph = None
                     try:
-                        accepted_payload = accepted_view_docx_bytes(source.read_bytes())
-                        with zipfile.ZipFile(io.BytesIO(accepted_payload), "r") as archive:
-                            clean_root = parse_xml(archive.read(part))
-                        clean_paras = clean_root.findall(".//w:body//w:p", NS) if part == "word/document.xml" else clean_root.findall(".//w:p", NS)
-                        if output_p_idx < len(clean_paras):
-                            clean_paragraph = clean_paras[output_p_idx]
-                    except (OSError, KeyError, ValueError, TypeError):
+                        clean_xml = marked_snapshot["clean_parts"].get(part)
+                        if clean_xml is not None:
+                            clean_root = parse_xml(clean_xml)
+                            clean_paras = clean_root.findall(".//w:body//w:p", NS) if part == "word/document.xml" else clean_root.findall(".//w:p", NS)
+                            if output_p_idx < len(clean_paras):
+                                clean_paragraph = clean_paras[output_p_idx]
+                    except (OSError, KeyError, ValueError, TypeError, ET.XMLSyntaxError):
                         clean_paragraph = None
                     script_integrity_target = dict(target)
                     for field in ("find", "replace", "replacement_format_map"):
@@ -5791,7 +6200,7 @@ def verify_apply_report(
         "violations": contract_violations,
         "unverified": contract_unverified,
     }
-    untracked_audit = audit_untracked_text_changes(apply_reports)
+    untracked_audit = audit_untracked_text_changes(apply_reports, readonly_docx_loader=readonly_docx_snapshot)
     target_passed = bool(results) and passed == len(results)
     reference_transaction_report = {
         "passed": True, "checked": False, "errors": [],
@@ -5827,9 +6236,11 @@ def verify_apply_report(
         else:
             try:
                 output_path = Path(covering_target["output_file"]).expanduser()
-                payload = accepted_view_docx_bytes(output_path.read_bytes())
-                with zipfile.ZipFile(io.BytesIO(payload), "r") as archive:
-                    root = parse_xml(archive.read(coverage["part"]))
+                covered_snapshot = readonly_docx_snapshot(output_path, include_clean=True)
+                clean_xml = covered_snapshot["clean_parts"].get(coverage["part"])
+                if clean_xml is None:
+                    raise KeyError(f"Clean Word Part is missing: {coverage['part']}")
+                root = parse_xml(clean_xml)
                 ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
                 paragraphs = root.findall(".//w:body//w:p", ns)
                 final_text = visible_text(paragraphs[coverage["source_p_idx"]])
@@ -5889,6 +6300,10 @@ def verify_apply_report(
         and delegated_failed == 0
         and covered_failed == 0
     )
+    for path_key, digest in verified_disk_hashes.items():
+        if not Path(path_key).is_file() or sha256_file(path_key) != digest:
+            raise ValueError(f"Verify DOCX changed on disk during verification; discard the report and rerun: {path_key}")
+
     return {
         "scope": "Mechanical DOCX Track Changes verification and untracked-text audit, plus package Reference Graph verification when a reference transaction is present; scientific correctness still requires separate review.",
         "targets_total": len(ordinary_results) + len(composite_targets) + delegated_count + covered_count,
@@ -6055,6 +6470,107 @@ def cmd_inspect(args):
     print(f"[CACHE] {cache['hits']} hit(s), {cache['misses']} parse(s); directory: {getattr(args, 'cache_dir', '.co-reviewer-cache')}")
     print(f"[SUMMARY] {len(reports)} document(s); {sum(x['paragraph_count'] for x in reports)} paragraphs; {sum(len(x['comments']) for x in reports)} comments; {count_errors} error(s)")
     return 1 if count_errors else 0
+
+
+
+def inspect_runs_report(docx_path: str | Path, *, part: str = "word/document.xml",
+                        paragraph: str | None = None, contains: str | None = None,
+                        find: str | None = None) -> dict[str, Any]:
+    """Read-only paragraph/Run offset and direct formatting inventory."""
+    source = Path(docx_path).expanduser().resolve()
+    if not source.is_file():
+        raise FileNotFoundError(f"DOCX does not exist: {source}")
+    part = safe_part(part)
+    with zipfile.ZipFile(source, "r") as archive:
+        root = parse_xml(archive.read(part))
+    paras = root.findall(".//w:body//w:p", NS) if part == "word/document.xml" else root.findall(".//w:p", NS)
+    para_id_attr = "{http://schemas.microsoft.com/office/word/2010/wordml}paraId"
+    rows = []
+    for n, para in enumerate(paras, 1):
+        para_id = para.get(para_id_attr)
+        anchor = f"paraId:{para_id}" if para_id else f"p{n:06d}"
+        rows.append((n, anchor, para, visible_text(para)))
+    if contains is not None:
+        selected = [r for r in rows if contains in r[3]]
+    elif paragraph:
+        selector = paragraph.strip()
+        if selector.startswith("paraId:"):
+            selected = [r for r in rows if r[1] == selector]
+        elif re.fullmatch(r"p\d+", selector, re.I):
+            selected = [r for r in rows if r[0] == int(selector[1:])]
+        elif re.fullmatch(r"\d+", selector):
+            selected = [r for r in rows if r[0] == int(selector)]
+        else:
+            selected = [r for r in rows if r[1] == selector]
+    else:
+        raise ValueError("inspect-runs requires --paragraph or --contains.")
+    if len(selected) != 1:
+        raise ValueError(f"Paragraph selector must be unique; found {len(selected)}.")
+    p_index, anchor, para, paragraph_text = selected[0]
+    structural = {qn(x) for x in ("drawing","pict","object","fldChar","instrText",
+                    "footnoteReference","endnoteReference","commentReference","sym","ruby","tab","br","cr")}
+    runs, cursor = [], 0
+    for r_index, run in enumerate(para.findall(".//w:r", NS)):
+        plain = run_plain_text(run)
+        value = plain if plain is not None else "".join(n.text or "" for n in run.findall(".//w:t", NS))
+        start, end = cursor, cursor + len(value)
+        rpr = run.find("w:rPr", NS)
+        def bool_prop(name):
+            node = rpr.find(f"w:{name}", NS) if rpr is not None else None
+            return None if node is None else node.get(qn("val"),"1") not in {"0","false","off"}
+        vertical = rpr.find("w:vertAlign", NS) if rpr is not None else None
+        underline = rpr.find("w:u", NS) if rpr is not None else None
+        runs.append({
+            "run_index":r_index,"start":start,"end":end,"text":value,
+            "direct_properties":{
+                "bold":bool_prop("b"),"italic":bool_prop("i"),
+                "vertAlign":vertical.get(qn("val")) if vertical is not None else None,
+                "strike":bool_prop("strike"),
+                "underline":underline.get(qn("val"),"single") if underline is not None else None,
+            },
+            "has_complex_or_non_text_structure":plain is None or any(n.tag in structural for n in run.iter()),
+        })
+        cursor = end
+    complete = cursor == len(paragraph_text)
+    if not complete:
+        for run in runs:
+            run["has_complex_or_non_text_structure"] = True
+    report = {"docx":str(source),"docx_sha256":sha256_file(source),"part":part,
+              "paragraph_anchor":anchor,"paragraph_index":p_index,
+              "paragraph_text":paragraph_text,"run_offsets_complete":complete,"runs":runs}
+    if find is not None:
+        if not find:
+            raise ValueError("--find must be non-empty.")
+        starts = [m.start() for m in re.finditer(re.escape(find), paragraph_text)]
+        if len(starts) != 1:
+            raise ValueError(f"--find must occur exactly once; found {len(starts)}.")
+        start, end = starts[0], starts[0]+len(find)
+        segments = []
+        for run in runs:
+            left, right = max(start,run["start"]), min(end,run["end"])
+            if left >= right:
+                continue
+            segments.append({"find_start":left-start,"find_end":right-start,
+                "source_offset":left-start,"paragraph_offset":left,"source_run_start":run["start"],"source_run_end":run["end"],
+                "text":paragraph_text[left:right],"run_index":run["run_index"],
+                "direct_properties":run["direct_properties"],
+                "has_complex_or_non_text_structure":run["has_complex_or_non_text_structure"]})
+        report["find_mapping"] = {"find":find,"find_start":start,"find_end":end,
+                                  "segments":segments,"offsets_complete":complete}
+    return report
+
+
+def cmd_inspect_runs(args):
+    report = inspect_runs_report(args.docx,part=args.part,paragraph=getattr(args,"paragraph",None),
+                                 contains=getattr(args,"contains",None),find=getattr(args,"find",None))
+    output = Path(args.out).expanduser().resolve() if getattr(args,"out",None) else None
+    if output is not None:
+        if output == Path(args.docx).expanduser().resolve():
+            raise ValueError("inspect-runs output must not overwrite the source DOCX.")
+        write_json_atomic(output,report)
+    else:
+        print(json.dumps(report,ensure_ascii=False,indent=2))
+    return 0
 
 
 def cmd_inspect_docx_structure(args):
@@ -12439,6 +12955,14 @@ def build_parser():
     si.add_argument("--docx", required=True)
     si.add_argument("--out", help="Optional JSON report path. Omit to print the report to stdout.")
     si.set_defaults(func=cmd_inspect_docx_structure)
+    ir = sub.add_parser("inspect-runs", help="Read-only paragraph Run offsets and direct formatting properties.")
+    ir.add_argument("--docx", required=True)
+    ir.add_argument("--part", default="word/document.xml")
+    ir.add_argument("--paragraph", help="paraId:<id>, p000001, or 1-based paragraph index.")
+    ir.add_argument("--contains", help="Select a unique paragraph containing this substring.")
+    ir.add_argument("--find", help="Map an exact unique span to source Run offsets.")
+    ir.add_argument("--out", help="Optional JSON output path.")
+    ir.set_defaults(func=cmd_inspect_runs)
     rb = sub.add_parser("revision-baseline", help="Zero-model-call inventory of historical revisions and comment structures.")
     rb.add_argument("--docx", required=True)
     rb.add_argument("--out")
