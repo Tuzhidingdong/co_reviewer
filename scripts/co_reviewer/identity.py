@@ -27,6 +27,7 @@ def revision_targets_fingerprint(item: dict[str, Any]) -> str:
         "author_decision_ref", "location_phrase", "source_sha256", "target_ref", "target_identity_mode",
         "action", "anchor_text", "position", "inserted_text", "numbering_policy",
         "delete_drawings", "expected_drawing_count", "page_break_before",
+        "format_source_p_idx", "inserted_run_properties",
     )
     targets = [
         {key: target.get(key) for key in target_fields if key in target}

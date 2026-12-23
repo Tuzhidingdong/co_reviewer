@@ -566,6 +566,247 @@ class ParagraphInsertionTransactionTests(unittest.TestCase):
                 }],
             })
 
+    def _run_formatting_lifecycle(self, source: Path, intent: dict, label: str):
+        output = self.root / f"{label}-marked.docx"
+        clean = self.root / f"{label}-clean.docx"
+        plan_path = self.root / f"{label}-plan.json"
+        apply_report_path = self.root / f"{label}-apply-report.json"
+        clean_report_path = self.root / f"{label}-clean-report.json"
+        plan = compile_revision_plan({
+            "documents": {"Manuscript": {"input_file": str(source), "output_file": str(output)}},
+            "intents": [dict(intent, document="Manuscript")],
+        })
+        preflight = cli.preflight_plan(plan)
+        self.assertTrue(preflight["passed"], preflight)
+        plan_path.write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
+        rc = cli.cmd_approve_plan(SimpleNamespace(
+            plan=str(plan_path), ids=[intent["id"]], revision_ledger=None,
+            actor="Unit Test Author",
+        ))
+        self.assertEqual(rc, 0)
+        plan = json.loads(plan_path.read_text(encoding="utf-8"))
+        apply_reports = cli.apply_plan(plan, "Unit Test Author")
+        self.assertEqual(len(apply_reports), 1)
+        plan["revision_items"][0]["status"] = "applied"
+        verification = cli.verify_apply_report(plan, apply_reports)
+        self.assertTrue(verification["passed"], verification)
+        apply_report_path.write_text(json.dumps(apply_reports, ensure_ascii=False, indent=2), encoding="utf-8")
+        clean_rc = cli.cmd_compile_clean_from_marked(SimpleNamespace(
+            marked=str(output), out=str(clean), report=str(clean_report_path),
+            revision_ledger=None, apply_report=str(apply_report_path), revision_ids=None,
+        ))
+        self.assertEqual(clean_rc, 0)
+        return output, clean, plan, apply_reports, verification
+
+    def _paragraphs_from_docx(self, path: Path):
+        import zipfile
+        from co_reviewer.document_engine import NS, parse_xml
+        with zipfile.ZipFile(path) as archive:
+            root = parse_xml(archive.read("word/document.xml"))
+        return root.findall(".//w:body//w:p", NS)
+
+    def test_body_template_after_bold_heading_inherits_non_bold_body_format_in_full_lifecycle(self):
+        from docx import Document
+        from co_reviewer.document_engine import NS, qn, visible_text
+
+        source = self.root / "format-source-body.docx"
+        document = Document()
+        heading = document.add_paragraph("Bold heading")
+        heading.style = "Heading 2"
+        heading.runs[0].bold = True
+        template = document.add_paragraph("Ordinary body template.")
+        # Normal is the implicit default style and python-docx emits an empty w:pPr.
+        # Use a non-default body style so this test exercises a real copied w:pStyle.
+        template.style = "Body Text"
+        document.add_paragraph("Unchanged trailing paragraph.")
+        document.save(source)
+
+        output, clean, _plan, _reports, verification = self._run_formatting_lifecycle(
+            source,
+            {
+                "id": "INS-BODY-TEMPLATE",
+                "action": "insert_paragraph",
+                "anchor_text": "Bold heading",
+                "position": "after",
+                "inserted_text": "Inserted ordinary body paragraph.",
+                "p_idx": 0,
+                "format_source_p_idx": 1,
+                "intent": "Insert a non-bold body paragraph after a bold heading using a body template.",
+            },
+            "body-template",
+        )
+        self.assertTrue(verification["passed"])
+        source_paragraphs = self._paragraphs_from_docx(source)
+        for docx_path in (output, clean):
+            paragraphs = self._paragraphs_from_docx(docx_path)
+            inserted = paragraphs[1]
+            self.assertEqual(visible_text(inserted), "Inserted ordinary body paragraph.")
+            self.assertEqual(
+                inserted.find("w:pPr", NS) is not None,
+                source_paragraphs[1].find("w:pPr", NS) is not None,
+            )
+            self.assertEqual(
+                inserted.find("w:pPr", NS).find("w:pStyle", NS).get(qn("val")),
+                source_paragraphs[1].find("w:pPr/w:pStyle", NS).get(qn("val")),
+            )
+            runs = inserted.findall(".//w:r", NS)
+            self.assertTrue(runs)
+            self.assertTrue(all(run.find("w:rPr/w:b", NS) is None for run in runs))
+            self.assertTrue(all(run.find("w:rPr/w:bCs", NS) is None for run in runs))
+
+    def test_explicit_bold_false_after_heading_writes_direct_off_state_in_full_lifecycle(self):
+        from co_reviewer.document_engine import NS, qn
+
+        output, clean, _plan, _reports, verification = self._run_formatting_lifecycle(
+            self.source,
+            {
+                "id": "INS-BOLD-OFF",
+                "action": "insert_paragraph",
+                "anchor_text": "Anchor paragraph used for insertion.",
+                "position": "after",
+                "inserted_text": "Ordinary text with explicit bold off.",
+                "p_idx": 0,
+                "inserted_run_properties": {"bold": False},
+                "intent": "Insert ordinary text and explicitly disable inherited bold.",
+            },
+            "bold-off",
+        )
+        self.assertTrue(verification["passed"])
+        for docx_path in (output, clean):
+            inserted = self._paragraphs_from_docx(docx_path)[1]
+            runs = inserted.findall(".//w:r", NS)
+            self.assertTrue(runs)
+            for run in runs:
+                bold = run.find("w:rPr/w:b", NS)
+                bold_cs = run.find("w:rPr/w:bCs", NS)
+                self.assertIsNotNone(bold)
+                self.assertIsNotNone(bold_cs)
+                self.assertEqual(bold.get(qn("val")), "0")
+                self.assertEqual(bold_cs.get(qn("val")), "0")
+
+    def test_bold_black_heading_after_body_writes_exact_run_overrides_in_full_lifecycle(self):
+        from docx import Document
+        from co_reviewer.document_engine import NS, qn, visible_text
+
+        source = self.root / "format-source-heading.docx"
+        document = Document()
+        body = document.add_paragraph("Ordinary body paragraph.")
+        body.style = "Normal"
+        document.add_paragraph("Following body paragraph.")
+        document.save(source)
+
+        output, clean, _plan, _reports, verification = self._run_formatting_lifecycle(
+            source,
+            {
+                "id": "INS-BOLD-BLACK",
+                "action": "insert_paragraph",
+                "anchor_text": "Ordinary body paragraph.",
+                "position": "after",
+                "inserted_text": "New bold black heading.",
+                "p_idx": 0,
+                "inserted_run_properties": {"bold": True, "color": "000000"},
+                "intent": "Insert a heading with explicit bold and black direct Run properties.",
+            },
+            "bold-black",
+        )
+        self.assertTrue(verification["passed"])
+        for docx_path in (output, clean):
+            inserted = self._paragraphs_from_docx(docx_path)[1]
+            self.assertEqual(visible_text(inserted), "New bold black heading.")
+            runs = inserted.findall(".//w:r", NS)
+            self.assertTrue(runs)
+            for run in runs:
+                self.assertEqual(len(run.findall("w:rPr/w:b", NS)), 1)
+                self.assertEqual(len(run.findall("w:rPr/w:bCs", NS)), 1)
+                self.assertIsNone(run.find("w:rPr/w:b", NS).get(qn("val")))
+                self.assertIsNone(run.find("w:rPr/w:bCs", NS).get(qn("val")))
+                self.assertEqual(run.find("w:rPr/w:color", NS).get(qn("val")), "000000")
+
+    def test_inserted_format_map_offsets_are_resolved_against_explicit_format_source_paragraph(self):
+        from docx import Document
+        from co_reviewer.document_engine import NS, visible_text
+
+        source = self.root / "format-map-source.docx"
+        document = Document()
+        document.add_paragraph("Title")
+        template = document.add_paragraph()
+        template.add_run("Normal prefix ")
+        template.add_run("Italic tail").italic = True
+        document.add_paragraph("Trailing paragraph.")
+        document.save(source)
+        inserted_text = "ITALIC regular"
+        mapping = [
+            {"inserted_start": 0, "inserted_end": 6, "source_offset": 14},
+            {"inserted_start": 6, "inserted_end": len(inserted_text), "source_offset": 0},
+        ]
+        output, clean, plan, _reports, verification = self._run_formatting_lifecycle(
+            source,
+            {
+                "id": "INS-FORMAT-MAP-SOURCE",
+                "action": "insert_paragraph",
+                "anchor_text": "Title",
+                "position": "after",
+                "inserted_text": inserted_text,
+                "format_source_p_idx": 1,
+                "inserted_format_map": mapping,
+                "p_idx": 0,
+                "intent": "Resolve insertion Run offsets in the separate mixed-format body template.",
+            },
+            "format-map-source",
+        )
+        self.assertTrue(verification["passed"], verification)
+        self.assertEqual(plan["revision_items"][0]["targets"][0]["inserted_format_map"], mapping)
+        for docx_path in (output, clean):
+            inserted = self._paragraphs_from_docx(docx_path)[1]
+            runs = inserted.findall(".//w:r", NS)
+            self.assertEqual("".join("".join(node.text or "" for node in run.findall("w:t", NS)) for run in runs), inserted_text)
+            self.assertTrue(runs[0].find("w:rPr/w:i", NS) is not None)
+            self.assertIsNone(runs[-1].find("w:rPr/w:i", NS))
+
+    def test_new_insertion_fields_and_run_properties_fail_closed_when_invalid(self):
+        def compile_with(intent):
+            return compile_revision_plan({
+                "documents": {"Manuscript": {"input_file": str(self.source), "output_file": str(self.output)}},
+                "intents": [dict(intent, document="Manuscript")],
+            })
+
+        replace_base = {
+            "id": "REPLACE-INVALID-INSERTION-FIELD",
+            "action": "replace",
+            "find": "Anchor paragraph used for insertion.",
+            "replace": "Updated paragraph.",
+            "p_idx": 0,
+            "intent": "Invalid field must not pass through an ordinary replacement.",
+        }
+        for field, value in (
+            ("format_source_p_idx", 0),
+            ("inserted_run_properties", {"bold": False}),
+        ):
+            with self.subTest(non_insert_field=field):
+                with self.assertRaisesRegex(ValueError, field):
+                    compile_with(dict(replace_base, **{field: value}))
+
+        insert_base = {
+            "id": "INSERT-INVALID-RUN-PROPS",
+            "action": "insert_paragraph",
+            "anchor_text": "Anchor paragraph used for insertion.",
+            "position": "after",
+            "inserted_text": "Inserted paragraph.",
+            "p_idx": 0,
+            "intent": "Invalid property values must fail closed.",
+        }
+        invalid_insertions = (
+            ({"inserted_run_properties": {"color": "#000000"}}, "color"),
+            ({"inserted_run_properties": {"font_name": "Arial"}}, "unsupported"),
+            ({"inserted_run_properties": {"bold": 1}}, "bold"),
+            ({"format_source_p_idx": True}, "format_source_p_idx"),
+            ({"format_source_p_idx": 99}, "outside"),
+        )
+        for extra, message in invalid_insertions:
+            with self.subTest(invalid_fields=extra):
+                with self.assertRaisesRegex(ValueError, message):
+                    compile_with(dict(insert_base, **extra))
+
 
 if __name__ == "__main__":
     unittest.main()

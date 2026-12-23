@@ -31,6 +31,8 @@ from co_reviewer.document_engine import (
     W, XML, NS, parse_xml, qn, visible_text, has_drawing,
     extract_native_script_runs, run_plain_text, make_run,
     _set_run_property, _script_character, normalize_script_characters,
+    validate_inserted_run_properties, apply_inserted_run_properties,
+    inserted_run_properties_match, build_paragraph_insertion_runs,
     make_insert_runs, revision_wrapper, replace_in_paragraph,
     next_revision_id, safe_part, prepare_document, write_prepared_document,
     apply_document, RevisionDocumentEngine,
@@ -992,6 +994,41 @@ def validate_plan(plan: Any, require_approval: bool = True, check_approval_integ
                 action != "insert_paragraph" or type(t["page_break_before"]) is not bool
             ):
                 errors.append(f"{tp}.page_break_before must be a boolean and is only valid for insert_paragraph.")
+            format_source_text = None
+            if "format_source_p_idx" in t:
+                value = t["format_source_p_idx"]
+                if (
+                    action != "insert_paragraph" or not isinstance(value, int)
+                    or isinstance(value, bool) or value < 0
+                ):
+                    errors.append(f"{tp}.format_source_p_idx must be a non-negative integer and is only valid for insert_paragraph.")
+                else:
+                    try:
+                        if t.get("part", "word/document.xml") != "word/document.xml":
+                            raise ValueError("format source is supported only in word/document.xml")
+                        with zipfile.ZipFile(Path(t.get("input_file", "")).expanduser(), "r") as source_archive:
+                            format_root = parse_xml(source_archive.read("word/document.xml"))
+                        source_paragraphs = format_root.findall(".//w:body//w:p", NS)
+                        if value >= len(source_paragraphs):
+                            raise ValueError("format_source_p_idx is outside the source document")
+                        format_source_paragraph = source_paragraphs[value]
+                        format_source_text = visible_text(format_source_paragraph)
+                        if format_source_paragraph.getparent() is None or format_source_paragraph.getparent().tag not in {qn("body"), qn("tc")}:
+                            raise ValueError("format source paragraph is not a direct body/table-cell paragraph")
+                        build_paragraph_insertion_runs(
+                            format_source_paragraph, format_source_text,
+                            str(t.get("inserted_text", "")), t.get("inserted_format_map"),
+                        )
+                    except Exception as exc:
+                        errors.append(f"{tp}.format_source_p_idx cannot be resolved safely: {exc}")
+            if "inserted_run_properties" in t:
+                if action != "insert_paragraph":
+                    errors.append(f"{tp}.inserted_run_properties is valid only for action=insert_paragraph.")
+                else:
+                    try:
+                        validate_inserted_run_properties(t["inserted_run_properties"])
+                    except (TypeError, ValueError) as exc:
+                        errors.append(f"{tp}.inserted_run_properties is invalid: {exc}")
             numbering_policy = t.get("numbering_policy")
             if numbering_policy is not None:
                 if action != "insert_paragraph" or numbering_policy not in {"none", "inherit"}:
@@ -1204,7 +1241,7 @@ def validate_plan(plan: Any, require_approval: bool = True, check_approval_integ
                     errors.append(f"{tp}.operation_id is required for idempotent paragraph insertion.")
                 if t.get("format_operations") or t.get("replacement_format_map") or t.get("two_pass"):
                     errors.append(f"{tp}: insert_paragraph cannot be combined with replacement or FormatChange.")
-            elif any(key in t for key in ("anchor_text", "position", "inserted_text")):
+            elif any(key in t for key in ("anchor_text", "position", "inserted_text", "format_source_p_idx", "inserted_run_properties")):
                 errors.append(f"{tp}: insertion-only fields require action=insert_paragraph.")
             authorization = t.get("authorized_change")
             if authorization is None and (
@@ -1328,7 +1365,10 @@ def validate_plan(plan: Any, require_approval: bool = True, check_approval_integ
                         )
                         if (
                             start != cursor or end <= start or end > len(t.get("inserted_text", ""))
-                            or source_offset < 0 or source_offset >= len(t.get("anchor_text", ""))
+                            or source_offset < 0 or source_offset >= len(
+                                format_source_text if format_source_text is not None
+                                else t.get("anchor_text", "")
+                            )
                         ):
                             errors.append(
                                 f"{tp}.inserted_format_map[{segment_index}] is not a contiguous, "
@@ -3415,6 +3455,8 @@ def preflight_plan(plan: dict[str, Any], author: str = "Co_Reviewer Preflight") 
                     "position": physical.get("position"),
                     "inserted_text": physical.get("inserted_text"),
                     **({"page_break_before": physical["page_break_before"]} if "page_break_before" in physical else {}),
+                    **({"format_source_p_idx": physical["format_source_p_idx"]} if "format_source_p_idx" in physical else {}),
+                    **({"inserted_run_properties": copy.deepcopy(physical["inserted_run_properties"])} if "inserted_run_properties" in physical else {}),
                     "inserted_format_map": copy.deepcopy(physical.get("inserted_format_map")),
                     "part": physical.get("part", "word/document.xml"),
                     "revision_item_id": item["id"], "reviewer": item["reviewer"],
@@ -3887,6 +3929,8 @@ def apply_plan(
                     "position": physical.get("position"),
                     "inserted_text": physical.get("inserted_text"),
                     **({"page_break_before": physical["page_break_before"]} if "page_break_before" in physical else {}),
+                    **({"format_source_p_idx": physical["format_source_p_idx"]} if "format_source_p_idx" in physical else {}),
+                    **({"inserted_run_properties": copy.deepcopy(physical["inserted_run_properties"])} if "inserted_run_properties" in physical else {}),
                     "inserted_format_map": copy.deepcopy(physical.get("inserted_format_map")),
                     "part": physical.get("part", "word/document.xml"),
                     "revision_item_id": item["id"], "reviewer": item["reviewer"],
@@ -5615,6 +5659,14 @@ def verify_apply_report(
                         if not isinstance(p_idx, int) or isinstance(p_idx, bool) or not 0 <= p_idx < len(source_paragraphs):
                             raise ValueError("Insertion anchor index is outside the source document.")
                         source_anchor = source_paragraphs[p_idx]
+                        format_source_p_idx = target.get("format_source_p_idx", p_idx)
+                        if (
+                            not isinstance(format_source_p_idx, int)
+                            or isinstance(format_source_p_idx, bool)
+                            or not 0 <= format_source_p_idx < len(source_paragraphs)
+                        ):
+                            raise ValueError("format_source_p_idx is outside the exact source document.")
+                        source_format_paragraph = source_paragraphs[format_source_p_idx]
                         anchor_text = target.get("anchor_text")
                         requested_inserted_text = target.get("inserted_text")
                         inserted_text = (
@@ -5724,7 +5776,7 @@ def verify_apply_report(
                             else inserted_index > anchor_index if position == "after"
                             else False
                         ) and anchor_text_after_approved_edits
-                        source_ppr = source_anchor.find("w:pPr", NS)
+                        source_ppr = source_format_paragraph.find("w:pPr", NS)
                         inserted_ppr = inserted_paragraph.find("w:pPr", NS)
                         numbering_policy = target.get("numbering_policy")
                         expected_ppr = copy.deepcopy(source_ppr) if source_ppr is not None else None
@@ -5735,7 +5787,13 @@ def verify_apply_report(
                             if not len(expected_ppr):
                                 expected_ppr = None
                         def _ppr_structure_signature(node):
-                            if node is None:
+                            # Word treats an absent paragraph-properties element and an
+                            # explicitly empty <w:pPr/> as the same default formatting.
+                            # The writer intentionally omits empty pPr nodes for legacy
+                            # output compatibility, so Verify must compare their meaning.
+                            if node is None or (
+                                node.tag == qn("pPr") and not node.attrib and not len(node)
+                            ):
                                 return ()
                             return (
                                 node.tag,
@@ -5780,11 +5838,28 @@ def verify_apply_report(
                             numbering_policy_ok = False
                         inserted_runs = insertion.findall(".//w:r", NS)
                         from co_reviewer.document_engine import build_paragraph_insertion_runs
+                        format_map_source_text = (
+                            visible_text(source_format_paragraph)
+                            if "format_source_p_idx" in target else anchor_text
+                        )
                         independently_expected_runs, inserted_format_map_resolution = (
                             build_paragraph_insertion_runs(
-                                source_anchor, anchor_text, requested_inserted_text,
+                                source_format_paragraph, format_map_source_text, requested_inserted_text,
                                 target.get("inserted_format_map"),
                             )
+                        )
+                        inserted_properties = target.get("inserted_run_properties")
+                        if "inserted_run_properties" in target:
+                            apply_inserted_run_properties(independently_expected_runs, inserted_properties)
+                        inserted_run_properties_ok = (
+                            all(inserted_run_properties_match(run, inserted_properties) for run in inserted_runs)
+                            if "inserted_run_properties" in target else True
+                        )
+                        format_source_report_matches_plan = (
+                            edit.get("format_source_p_idx", p_idx) == target.get("format_source_p_idx", p_idx)
+                        )
+                        inserted_run_properties_report_matches_plan = (
+                            edit.get("inserted_run_properties") == target.get("inserted_run_properties")
                         )
                         expected_run_pairs = [
                             (
@@ -5813,10 +5888,13 @@ def verify_apply_report(
                             "paragraph_position": position_ok,
                             "anchor_text_after_approved_edits": anchor_text_after_approved_edits,
                             "paragraph_style_inherited": paragraph_style_ok,
+                            "format_source_p_idx_matches_approved_plan": format_source_report_matches_plan,
                             "page_break_before_preserved": page_break_before_ok,
                             "numbering_policy": numbering_policy,
                             "numbering_policy_preserved": numbering_policy_ok,
                             "inserted_run_format_preserved": run_format_ok,
+                            "inserted_run_properties_match_approved_plan": inserted_run_properties_ok,
+                            "inserted_run_properties_report_matches_approved_plan": inserted_run_properties_report_matches_plan,
                             "inserted_format_map_source_resolved": True,
                             "inserted_format_map_matches_approved_plan": inserted_map_matches_plan,
                             "inserted_format_map_resolution": inserted_format_map_resolution,
@@ -5824,7 +5902,7 @@ def verify_apply_report(
                             "bookmark_name": bookmark_name,
                         }
                         result["p_idx"] = inserted_index
-                        if all((accepted_text_ok, position_ok, paragraph_style_ok, page_break_before_ok, numbering_policy_ok, run_format_ok, inserted_map_matches_plan)):
+                        if all((accepted_text_ok, position_ok, paragraph_style_ok, format_source_report_matches_plan, page_break_before_ok, numbering_policy_ok, run_format_ok, inserted_run_properties_ok, inserted_run_properties_report_matches_plan, inserted_map_matches_plan)):
                             result["status"] = "verified"
                         else:
                             result["reason"] = (
@@ -5834,8 +5912,10 @@ def verify_apply_report(
                                         ("accepted text", accepted_text_ok),
                                         ("before/after position", position_ok),
                                         ("paragraph style", paragraph_style_ok),
+                                        ("format source binding", format_source_report_matches_plan),
                                         ("page_break_before", page_break_before_ok),
                                         ("inserted run formatting", run_format_ok),
+                                        ("explicit inserted Run properties", inserted_run_properties_ok and inserted_run_properties_report_matches_plan),
                                         ("approved inserted-format map", inserted_map_matches_plan),
                                     ) if not passed
                                 )

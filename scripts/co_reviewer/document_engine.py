@@ -471,6 +471,91 @@ def _set_run_property(run: ET.Element, name: str, value: str | None) -> None:
             break
     rpr.insert(insertion_index, element)
 
+
+def validate_inserted_run_properties(properties: Any) -> dict[str, Any]:
+    """Validate the allowlisted direct Run properties for paragraph insertion."""
+    if not isinstance(properties, dict):
+        raise ValueError("inserted_run_properties must be an object.")
+    allowed = {"bold", "italic", "color"}
+    unknown = set(properties) - allowed
+    if unknown:
+        raise ValueError(
+            "inserted_run_properties contains unsupported properties: "
+            + ", ".join(sorted(str(value) for value in unknown))
+        )
+    normalized: dict[str, Any] = {}
+    for name in ("bold", "italic"):
+        if name in properties:
+            if type(properties[name]) is not bool:
+                raise ValueError(f"inserted_run_properties.{name} must be a boolean.")
+            normalized[name] = properties[name]
+    if "color" in properties:
+        color = properties["color"]
+        if not isinstance(color, str) or re.fullmatch(r"[0-9A-Fa-f]{6}", color) is None:
+            raise ValueError("inserted_run_properties.color must be exactly six hexadecimal RGB characters without '#'.")
+        normalized["color"] = color.upper()
+    return normalized
+
+
+def _set_bare_run_property(run: ET.Element, name: str) -> None:
+    """Ensure exactly one enabled, val-less toggle property at its schema position."""
+    rpr = run.find("w:rPr", NS)
+    if rpr is None:
+        rpr = ET.Element(qn("rPr"))
+        run.insert(0, rpr)
+    for existing in list(rpr):
+        if existing.tag == qn(name):
+            rpr.remove(existing)
+    element = ET.Element(qn(name))
+    wanted = _RUN_PROPERTY_ORDER.index(name)
+    insertion_index = len(rpr)
+    for index, child in enumerate(list(rpr)):
+        try:
+            child_rank = _RUN_PROPERTY_ORDER.index(ET.QName(child).localname)
+        except ValueError:
+            continue
+        if child_rank > wanted:
+            insertion_index = index
+            break
+    rpr.insert(insertion_index, element)
+
+
+def apply_inserted_run_properties(runs: list[ET.Element], properties: Any) -> list[ET.Element]:
+    """Apply explicit overrides to every inserted Run without changing unrelated properties."""
+    normalized = validate_inserted_run_properties(properties)
+    for run in runs:
+        for name, pair in (("bold", ("b", "bCs")), ("italic", ("i", "iCs"))):
+            if name not in normalized:
+                continue
+            for property_name in pair:
+                if normalized[name]:
+                    _set_bare_run_property(run, property_name)
+                else:
+                    _set_run_property(run, property_name, "0")
+        if "color" in normalized:
+            _set_run_property(run, "color", normalized["color"])
+    return runs
+
+
+def inserted_run_properties_match(run: ET.Element, properties: Any) -> bool:
+    """Verify exact direct OOXML state for every explicitly requested Run property."""
+    normalized = validate_inserted_run_properties(properties)
+    rpr = run.find("w:rPr", NS)
+    for name, pair in (("bold", ("b", "bCs")), ("italic", ("i", "iCs"))):
+        if name not in normalized:
+            continue
+        for property_name in pair:
+            nodes = rpr.findall(f"w:{property_name}", NS) if rpr is not None else []
+            expected = {} if normalized[name] else {qn("val"): "0"}
+            if len(nodes) != 1 or dict(nodes[0].attrib) != expected:
+                return False
+    if "color" in normalized:
+        nodes = rpr.findall("w:color", NS) if rpr is not None else []
+        if len(nodes) != 1 or dict(nodes[0].attrib) != {qn("val"): normalized["color"]}:
+            return False
+    return True
+
+
 def _run_format_signature(run: ET.Element) -> bytes:
     """Return current direct-format properties, excluding historical snapshots."""
     properties = run.find("w:rPr", NS)
@@ -2428,8 +2513,15 @@ def prepare_document(input_file: str, output_file: str, edits: list[dict[str, An
                 continue
     for part, part_edits in groups.items():
         if part not in original: raise ValueError(f"Word XML part not present: {part}")
+        # Keep an immutable source-part view for explicit format-template lookup.
+        # The mutable Apply tree below may be changed by earlier operations.
+        source_root = parse_xml(original[part])
         root = parse_xml(original[part])
         paras = root.findall(".//w:body//w:p", NS) if part == "word/document.xml" else root.findall(".//w:p", NS)
+        source_paras = (
+            source_root.findall(".//w:body//w:p", NS)
+            if part == "word/document.xml" else source_root.findall(".//w:p", NS)
+        )
         pass1_inserted_paragraphs: set[int] = set()
         # Multiple insertions sharing one anchor must keep the authored Plan
         # order. Each subsequent insert in the same anchor/placement group goes
@@ -2440,6 +2532,17 @@ def prepare_document(input_file: str, output_file: str, edits: list[dict[str, An
             action = edit.get("action", "replace")
             if action not in {"replace", "insert_paragraph"}:
                 raise ValueError(f"Unsupported DOCX operation action: {action!r}.")
+            if "format_source_p_idx" in edit and (
+                action != "insert_paragraph"
+                or not isinstance(edit["format_source_p_idx"], int)
+                or isinstance(edit["format_source_p_idx"], bool)
+                or edit["format_source_p_idx"] < 0
+            ):
+                raise ValueError("format_source_p_idx must be a non-negative integer and is only valid for insert_paragraph.")
+            if "inserted_run_properties" in edit:
+                if action != "insert_paragraph":
+                    raise ValueError("inserted_run_properties is only valid for insert_paragraph.")
+                validate_inserted_run_properties(edit["inserted_run_properties"])
             if "page_break_before" in edit and (
                 action != "insert_paragraph" or type(edit["page_break_before"]) is not bool
             ):
@@ -2640,23 +2743,48 @@ def prepare_document(input_file: str, output_file: str, edits: list[dict[str, An
                         "PARAGRAPH_INSERTION_UNSUPPORTED_PARENT: anchor paragraph must be a direct child "
                         "of w:body or w:tc; content controls and nested containers remain fail-closed."
                     )
+                format_source_p_idx = edit.get("format_source_p_idx", idx)
+                if (
+                    not isinstance(format_source_p_idx, int)
+                    or isinstance(format_source_p_idx, bool)
+                    or not 0 <= format_source_p_idx < len(paras)
+                ):
+                    raise ValueError("PARAGRAPH_INSERTION_FORMAT_SOURCE_INDEX_INVALID: format_source_p_idx is outside the source part.")
+                source_format_paragraph = (
+                    source_paras[format_source_p_idx]
+                    if "format_source_p_idx" in edit else para
+                )
+                format_parent = source_format_paragraph.getparent()
+                if format_parent is None or format_parent.tag not in {qn("body"), qn("tc")}:
+                    raise ValueError(
+                        "PARAGRAPH_INSERTION_UNSUPPORTED_FORMAT_SOURCE_PARENT: format source paragraph must be a direct child of w:body or w:tc."
+                    )
                 from .bounded_safe_span import collect_internal_bookmark_ids, is_transparent_paragraph_child
                 internal_bookmark_ids = collect_internal_bookmark_ids(root)
+                source_internal_bookmark_ids = collect_internal_bookmark_ids(source_root)
                 allowed_children = {qn("pPr"), qn("r")}
-                if any(
-                    child.tag not in allowed_children
-                    and not is_transparent_paragraph_child(child, internal_bookmark_ids)
-                    for child in para
+                source_format_bookmark_ids = (
+                    source_internal_bookmark_ids
+                    if "format_source_p_idx" in edit else internal_bookmark_ids
+                )
+                for candidate_paragraph, label, candidate_bookmark_ids in (
+                    (para, "ANCHOR", internal_bookmark_ids),
+                    (source_format_paragraph, "FORMAT_SOURCE", source_format_bookmark_ids),
                 ):
-                    raise ValueError(
-                        "PARAGRAPH_INSERTION_UNSUPPORTED_ANCHOR: format source contains non-plain Word structures."
-                    )
+                    if any(
+                        child.tag not in allowed_children
+                        and not is_transparent_paragraph_child(child, candidate_bookmark_ids)
+                        for child in candidate_paragraph
+                    ):
+                        raise ValueError(
+                            f"PARAGRAPH_INSERTION_UNSUPPORTED_{label}: paragraph contains non-plain Word structures."
+                        )
                 numbering_policy = edit.get("numbering_policy")
                 if numbering_policy is not None and numbering_policy not in {"none", "inherit"}:
                     raise ValueError(
                         "PARAGRAPH_INSERTION_NUMBERING_POLICY_INVALID: numbering_policy must be 'none' or 'inherit'."
                     )
-                source_ppr = para.find("w:pPr", NS)
+                source_ppr = source_format_paragraph.find("w:pPr", NS)
                 source_numpr = source_ppr.find("w:numPr", NS) if source_ppr is not None else None
                 if source_numpr is not None and numbering_policy is None:
                     raise ValueError(
@@ -2683,9 +2811,15 @@ def prepare_document(input_file: str, output_file: str, edits: list[dict[str, An
                             "numbering can be inherited deterministically."
                         )
                 normalized_inserted_text = normalize_script_characters(new)
-                inserted_runs, inserted_format_map_resolution = build_paragraph_insertion_runs(
-                    para, old, new, edit.get("inserted_format_map")
+                format_map_source_text = (
+                    visible_text(source_format_paragraph)
+                    if "format_source_p_idx" in edit else old
                 )
+                inserted_runs, inserted_format_map_resolution = build_paragraph_insertion_runs(
+                    source_format_paragraph, format_map_source_text, new, edit.get("inserted_format_map")
+                )
+                if "inserted_run_properties" in edit:
+                    apply_inserted_run_properties(inserted_runs, edit["inserted_run_properties"])
                 operation_id = edit["operation_id"]
                 bookmark_name = "_CR_OP_" + hashlib.sha256(operation_id.encode("utf-8")).hexdigest()[:32]
                 for member, member_data in original.items():
@@ -2789,6 +2923,10 @@ def prepare_document(input_file: str, output_file: str, edits: list[dict[str, An
                 }
                 if "page_break_before" in edit:
                     edit_result["page_break_before"] = edit["page_break_before"]
+                if "format_source_p_idx" in edit:
+                    edit_result["format_source_p_idx"] = format_source_p_idx
+                if "inserted_run_properties" in edit:
+                    edit_result["inserted_run_properties"] = copy.deepcopy(edit["inserted_run_properties"])
                 for metadata_key in (
                     "revision_item_id", "reviewer", "document", "location", "operation_id",
                     "source_comment_ids", "author_decision_ref", "location_phrase",
