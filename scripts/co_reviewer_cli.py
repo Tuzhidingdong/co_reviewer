@@ -5787,7 +5787,13 @@ def verify_apply_report(
                             if not len(expected_ppr):
                                 expected_ppr = None
                         def _ppr_structure_signature(node):
-                            if node is None:
+                            # Word treats an absent paragraph-properties element and an
+                            # explicitly empty <w:pPr/> as the same default formatting.
+                            # The writer intentionally omits empty pPr nodes for legacy
+                            # output compatibility, so Verify must compare their meaning.
+                            if node is None or (
+                                node.tag == qn("pPr") and not node.attrib and not len(node)
+                            ):
                                 return ()
                             return (
                                 node.tag,
