@@ -2763,9 +2763,13 @@ def prepare_document(input_file: str, output_file: str, edits: list[dict[str, An
                 internal_bookmark_ids = collect_internal_bookmark_ids(root)
                 source_internal_bookmark_ids = collect_internal_bookmark_ids(source_root)
                 allowed_children = {qn("pPr"), qn("r")}
+                source_format_bookmark_ids = (
+                    source_internal_bookmark_ids
+                    if "format_source_p_idx" in edit else internal_bookmark_ids
+                )
                 for candidate_paragraph, label, candidate_bookmark_ids in (
                     (para, "ANCHOR", internal_bookmark_ids),
-                    (source_format_paragraph, "FORMAT_SOURCE", source_internal_bookmark_ids),
+                    (source_format_paragraph, "FORMAT_SOURCE", source_format_bookmark_ids),
                 ):
                     if any(
                         child.tag not in allowed_children

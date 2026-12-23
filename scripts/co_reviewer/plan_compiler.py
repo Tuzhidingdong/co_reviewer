@@ -666,15 +666,19 @@ def compile_revision_plan(
         targets: list[dict[str, Any]] = []
 
         def stable_target_id(kind: str, ordinal: int) -> str:
-            seed = "|".join([
+            seed_parts = [
                 item_id, kind, str(ordinal), doc_role, part, str(p_idx), find_raw, plain_replace,
                 str(intent.get("numbering_policy") or ""),
                 str(intent.get("delete_drawings") or ""),
                 str(intent.get("expected_drawing_count") or ""),
                 str(intent["page_break_before"]) if "page_break_before" in intent else "inherit",
-                str(intent.get("format_source_p_idx", "anchor")),
-                json.dumps(normalized_inserted_run_properties, ensure_ascii=False, sort_keys=True),
-            ])
+            ]
+            # Preserve byte-for-byte legacy target IDs when neither new field is supplied.
+            if "format_source_p_idx" in intent:
+                seed_parts.append(str(intent["format_source_p_idx"]))
+            if "inserted_run_properties" in intent:
+                seed_parts.append(json.dumps(normalized_inserted_run_properties, ensure_ascii=False, sort_keys=True))
+            seed = "|".join(seed_parts)
             return "TGT-" + hashlib.sha256(seed.encode("utf-8")).hexdigest()[:20]
 
         if is_paragraph_insertion:
