@@ -447,12 +447,20 @@ def analyze_bounded_safe_span(
                     "allowed": False,
                     "reason": "Matched run sits inside an embedded drawing/pict/object node.",
                 }
+    def _rpr_structure_signature(node):
+        """Compare effective rPr structure, ignoring in-scope namespace declarations."""
+        if node is None:
+            return ()
+        return (
+            node.tag,
+            tuple(sorted(node.attrib.items())),
+            tuple(_rpr_structure_signature(child) for child in node),
+        )
+
     run_property_signatures = set()
     for run_index in mapped_run_indices:
         rpr = runs[run_index].find("w:rPr", NS)
-        run_property_signatures.add(
-            ET.tostring(rpr, encoding="utf-8") if rpr is not None else b""
-        )
+        run_property_signatures.add(_rpr_structure_signature(rpr))
     if len(run_property_signatures) > 1 and not allow_mixed_format:
         return {
             "status": "BLOCKED",

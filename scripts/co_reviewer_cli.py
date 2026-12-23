@@ -987,6 +987,31 @@ def validate_plan(plan: Any, require_approval: bool = True, check_approval_integ
             action = t.get("action", "replace")
             if action not in {"replace", "insert_paragraph"}:
                 errors.append(f"{tp}.action must be replace or insert_paragraph.")
+            numbering_policy = t.get("numbering_policy")
+            if numbering_policy is not None:
+                if action != "insert_paragraph" or numbering_policy not in {"none", "inherit"}:
+                    errors.append(
+                        f"{tp}.numbering_policy must be 'none' or 'inherit' and is only valid for insert_paragraph."
+                    )
+            delete_drawings = t.get("delete_drawings")
+            expected_drawing_count = t.get("expected_drawing_count")
+            if delete_drawings is not None:
+                if (
+                    action != "replace"
+                    or not isinstance(delete_drawings, bool)
+                    or delete_drawings is not True
+                    or t.get("replace") != ""
+                    or t.get("part", "word/document.xml") != "word/document.xml"
+                    or not isinstance(expected_drawing_count, int)
+                    or isinstance(expected_drawing_count, bool)
+                    or expected_drawing_count < 1
+                ):
+                    errors.append(
+                        f"{tp}.delete_drawings requires a pure deletion replace target in word/document.xml "
+                        "with a positive integer expected_drawing_count."
+                    )
+            elif expected_drawing_count is not None:
+                errors.append(f"{tp}.expected_drawing_count requires delete_drawings=true.")
             normalization = t.get("reference_citation_normalization")
             if normalization is not None:
                 if not isinstance(normalization, dict):
@@ -3413,6 +3438,9 @@ def preflight_plan(plan: dict[str, Any], author: str = "Co_Reviewer Preflight") 
                     "target_ref": physical.get("target_ref"),
                     "target_identity_mode": physical.get("target_identity_mode"),
                     "source_sha256": physical.get("source_sha256") or _cached_sha256(physical["input_file"], source_hash_cache),
+                    "numbering_policy": physical.get("numbering_policy"),
+                    "delete_drawings": physical.get("delete_drawings"),
+                    "expected_drawing_count": physical.get("expected_drawing_count"),
                 }
                 scoped_ops = _scoped_format_operations(plan, item["id"], target_index, physical)
                 # Keep Pass-1 preparation inputs aligned with Apply. In
@@ -3874,6 +3902,9 @@ def apply_plan(
                     "target_ref": physical.get("target_ref"),
                     "target_identity_mode": physical.get("target_identity_mode"),
                     "source_sha256": physical.get("source_sha256"),
+                    "numbering_policy": physical.get("numbering_policy"),
+                    "delete_drawings": physical.get("delete_drawings"),
+                    "expected_drawing_count": physical.get("expected_drawing_count"),
                 }
                 if "p_idx" in physical: edit["p_idx"] = physical["p_idx"]
                 scoped_ops = _scoped_format_operations(plan, item["id"], target_index, physical)
@@ -5625,16 +5656,15 @@ def verify_apply_report(
                             raise ValueError("Inserted paragraph is not part of the document body.")
                         para_id_attr = "{http://schemas.microsoft.com/office/word/2010/wordml}paraId"
                         # The insertion anchor can itself be edited by another operation
-                        # in this same approved revision item (for example, inserting a
-                        # new bibliography entry before an entry that is renumbered in
-                        # the same transaction). Reconstruct only those exact, applied
-                        # replacements against the source paragraph; never fuzzy-match
-                        # or infer a changed anchor from nearby text.
+                        # in the same plan (including a different revision item, for
+                        # example replacing a paragraph while inserting immediately after
+                        # it). Replay every exact, applied replacement on this exact source
+                        # paragraph in Apply's deterministic execution order; never
+                        # fuzzy-match or infer a changed anchor from nearby text.
                         expected_anchor_text = source_anchor_text
                         for related_edit in document_report.get("results", []):
                             if (
                                 related_edit.get("status") != "applied"
-                                or related_edit.get("revision_item_id") != edit.get("revision_item_id")
                                 or related_edit.get("part", "word/document.xml") != part
                                 or related_edit.get("p_idx") != p_idx
                                 or related_edit.get("action", "replace") == "insert_paragraph"
@@ -5684,9 +5714,42 @@ def verify_apply_report(
                         ) and anchor_text_after_approved_edits
                         source_ppr = source_anchor.find("w:pPr", NS)
                         inserted_ppr = inserted_paragraph.find("w:pPr", NS)
-                        source_ppr_bytes = ET.tostring(source_ppr, method="c14n") if source_ppr is not None else b""
-                        inserted_ppr_bytes = ET.tostring(inserted_ppr, method="c14n") if inserted_ppr is not None else b""
-                        paragraph_style_ok = source_ppr_bytes == inserted_ppr_bytes
+                        numbering_policy = target.get("numbering_policy")
+                        expected_ppr = copy.deepcopy(source_ppr) if source_ppr is not None else None
+                        if expected_ppr is not None and numbering_policy == "none":
+                            expected_numpr = expected_ppr.find("w:numPr", NS)
+                            if expected_numpr is not None:
+                                expected_ppr.remove(expected_numpr)
+                            if not len(expected_ppr):
+                                expected_ppr = None
+                        def _ppr_structure_signature(node):
+                            if node is None:
+                                return ()
+                            return (
+                                node.tag,
+                                tuple(sorted(node.attrib.items())),
+                                tuple(_ppr_structure_signature(child) for child in node),
+                            )
+                        paragraph_style_ok = (
+                            _ppr_structure_signature(expected_ppr)
+                            == _ppr_structure_signature(inserted_ppr)
+                        )
+                        numbering_policy_ok = True
+                        if numbering_policy == "none":
+                            numbering_policy_ok = (
+                                inserted_ppr is None or inserted_ppr.find("w:numPr", NS) is None
+                            )
+                        elif numbering_policy == "inherit":
+                            source_numpr = source_ppr.find("w:numPr", NS) if source_ppr is not None else None
+                            inserted_numpr = inserted_ppr.find("w:numPr", NS) if inserted_ppr is not None else None
+                            numbering_policy_ok = (
+                                source_numpr is not None
+                                and inserted_numpr is not None
+                                and ET.tostring(source_numpr, method="c14n")
+                                == ET.tostring(inserted_numpr, method="c14n")
+                            )
+                        elif numbering_policy is not None:
+                            numbering_policy_ok = False
                         inserted_runs = insertion.findall(".//w:r", NS)
                         from co_reviewer.document_engine import build_paragraph_insertion_runs
                         independently_expected_runs, inserted_format_map_resolution = (
@@ -5722,6 +5785,8 @@ def verify_apply_report(
                             "paragraph_position": position_ok,
                             "anchor_text_after_approved_edits": anchor_text_after_approved_edits,
                             "paragraph_style_inherited": paragraph_style_ok,
+                            "numbering_policy": numbering_policy,
+                            "numbering_policy_preserved": numbering_policy_ok,
                             "inserted_run_format_preserved": run_format_ok,
                             "inserted_format_map_source_resolved": True,
                             "inserted_format_map_matches_approved_plan": inserted_map_matches_plan,
@@ -5730,7 +5795,7 @@ def verify_apply_report(
                             "bookmark_name": bookmark_name,
                         }
                         result["p_idx"] = inserted_index
-                        if all((accepted_text_ok, position_ok, paragraph_style_ok, run_format_ok, inserted_map_matches_plan)):
+                        if all((accepted_text_ok, position_ok, paragraph_style_ok, numbering_policy_ok, run_format_ok, inserted_map_matches_plan)):
                             result["status"] = "verified"
                         else:
                             result["reason"] = (
@@ -6070,6 +6135,45 @@ def verify_apply_report(
                         )
                     contract_integrity = verify_format_operation_contract(
                         source_paragraphs[source_p_idx], paragraph, clean_paragraph, target)
+                    drawing_deletion = {
+                        "checked": False, "passed": True, "expected": 0,
+                        "source_drawings": 0, "deleted_in_marked": 0, "remaining_in_clean": 0,
+                    }
+                    if target.get("delete_drawings") is True:
+                        drawing_tags = {qn("drawing"), qn("pict"), qn("object")}
+                        source_drawings = sum(
+                            1 for run in source_paragraphs[source_p_idx].findall(".//w:r", NS)
+                            if any(node.tag in drawing_tags for node in run)
+                        )
+                        deleted_in_marked = sum(
+                            1 for wrapper in paragraph.findall("w:del", NS)
+                            for run in wrapper.findall("w:r", NS)
+                            if any(node.tag in drawing_tags for node in run)
+                        )
+                        remaining_in_clean = (
+                            sum(
+                                1 for run in clean_paragraph.findall(".//w:r", NS)
+                                if any(node.tag in drawing_tags for node in run)
+                            )
+                            if clean_paragraph is not None else -1
+                        )
+                        expected_drawings = target.get("expected_drawing_count")
+                        drawing_deletion = {
+                            "checked": True,
+                            "expected": expected_drawings,
+                            "source_drawings": source_drawings,
+                            "deleted_in_marked": deleted_in_marked,
+                            "remaining_in_clean": remaining_in_clean,
+                            "apply_deleted_drawing_count": edit.get("deleted_drawing_count"),
+                            "passed": (
+                                isinstance(expected_drawings, int)
+                                and expected_drawings >= 1
+                                and source_drawings == expected_drawings
+                                and deleted_in_marked == expected_drawings
+                                and remaining_in_clean == 0
+                                and edit.get("deleted_drawing_count") == expected_drawings
+                            ),
+                        }
                     result["checks"] = {
                         "output_exists": True, "zip_crc": "passed", "paragraph_found": True,
                         "delete_revision_id": delete_id, "insert_revision_id": insert_id,
@@ -6087,6 +6191,7 @@ def verify_apply_report(
                         "script_integrity": script_integrity,
                         "character_format_integrity": character_integrity,
                         "format_operation_contract_integrity": contract_integrity,
+                        "drawing_deletion": drawing_deletion,
                     }
                     result["source_p_idx"] = source_p_idx
                     result["p_idx"] = output_p_idx
@@ -6099,6 +6204,7 @@ def verify_apply_report(
                         and script_integrity["passed"]
                         and character_integrity["passed"]
                         and contract_integrity["passed"]
+                        and drawing_deletion["passed"]
                     ):
                         result["status"] = "verified"
                     elif not exact_target_position:
@@ -12395,6 +12501,8 @@ def cmd_compile_clean_from_marked(args):
                 if result.get(key) is not None
             }
             for result in report.get("results", []):
+                for rid in result.get("drawing_delete_revision_ids") or []:
+                    rev_id_set.add(str(rid))
                 for fc in result.get("format_changes", []):
                     if isinstance(fc, dict) and fc.get("revision_id") is not None:
                         rev_id_set.add(str(fc["revision_id"]))

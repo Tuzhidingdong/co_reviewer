@@ -627,6 +627,9 @@ def compile_revision_plan(
         def stable_target_id(kind: str, ordinal: int) -> str:
             seed = "|".join([
                 item_id, kind, str(ordinal), doc_role, part, str(p_idx), find_raw, plain_replace,
+                str(intent.get("numbering_policy") or ""),
+                str(intent.get("delete_drawings") or ""),
+                str(intent.get("expected_drawing_count") or ""),
             ])
             return "TGT-" + hashlib.sha256(seed.encode("utf-8")).hexdigest()[:20]
 
@@ -698,6 +701,8 @@ def compile_revision_plan(
                 "authorized_change": insertion_auth,
                 **instruction_binding,
             })
+            if intent.get("numbering_policy") is not None:
+                targets[-1]["numbering_policy"] = intent["numbering_policy"]
             inserted_format_map = intent.get("inserted_format_map")
             if inserted_format_map is not None:
                 if not isinstance(inserted_format_map, list) or not inserted_format_map:
@@ -719,6 +724,10 @@ def compile_revision_plan(
                 "authorized_change": token_auth,
                 **instruction_binding,
             }
+            if intent.get("delete_drawings") is not None:
+                text_target["delete_drawings"] = intent["delete_drawings"]
+            if intent.get("expected_drawing_count") is not None:
+                text_target["expected_drawing_count"] = intent["expected_drawing_count"]
             script_authorized = any(
                 isinstance(op.get("properties"), dict)
                 and op["properties"].get("vertAlign") in {"baseline", "superscript", "subscript"}
