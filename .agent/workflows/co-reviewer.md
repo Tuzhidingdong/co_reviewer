@@ -34,6 +34,12 @@ Native Word comment rule: selected text comes only from matching comment range m
 Delegation and token rule: deterministic parsing, inventory, schema checks and mechanical revision are handled by CLI scripts. Keep the Supervisor context to bounded summaries and cited excerpts. Use cached hashes and avoid repeat parsing. A Worker is optional, not automatic; obey explicit model inspection and user authorization before every worker start.
 ## Mandatory production editing path and formatting safeguards
 
+**Execution-Agent boundary (hard rule):**
+- The production execution Agent is a **read-only consumer** of this workflow and the deployed Skill; it does not own repository or deployment maintenance.
+- On a fail-closed blocker or adapter gap, it may only preserve exact on-disk evidence, produce a redacted diagnostic report, and hard-stop/escalate.
+- In an editing session, it MUST NOT modify `co_reviewer` repository source, create or merge PRs, or overwrite the locally deployed Skill/workflow directory.
+- Any engineering change must use an independent development branch as a Draft PR, independent code review, and isolated acceptance before merge and deployment.
+
 ### Track Changes author identity
 
 - The default native Word Track Changes author is exactly `Wang Chunli`.

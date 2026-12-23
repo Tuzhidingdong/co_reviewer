@@ -15,7 +15,7 @@ if str(SCRIPTS) not in sys.path:
 
 import co_reviewer_cli as cli
 from co_reviewer.identity import sha256_file
-from co_reviewer.document_engine import W, prepare_document, qn
+from co_reviewer.document_engine import W, delete_drawings_in_paragraph, prepare_document, qn
 from co_reviewer.working_view import accepted_view_docx_bytes
 from co_reviewer.plan_compiler import compile_revision_plan
 
@@ -69,6 +69,18 @@ def _drawing_paragraph(caption: str = "Caption text") -> str:
         '<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordpress"/>'
         '</w:drawing></w:r>'
         '<w:r><w:t>' + caption + '</w:t></w:r></w:p>'
+    )
+
+
+def _multi_drawing_paragraph(caption: str = "Caption text", count: int = 3) -> str:
+    drawing_run = (
+        '<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordpress"/>'
+        '</w:drawing></w:r>'
+    )
+    return (
+        '<w:p><w:pPr><w:pStyle w:val="Normal"/></w:pPr>'
+        + drawing_run * count
+        + '<w:r><w:t>' + caption + '</w:t></w:r></w:p>'
     )
 
 
@@ -205,6 +217,54 @@ class ListContinuationAndDrawingDeletionTests(unittest.TestCase):
         clean = accepted_view_docx_bytes(marked)
         with zipfile.ZipFile(__import__("io").BytesIO(clean), "r") as archive:
             self.assertNotIn(b"<w:drawing", archive.read("word/document.xml"))
+
+    def test_text_and_multiple_drawing_deletions_use_unique_revision_ids(self):
+        body = _multi_drawing_paragraph("Mixed deletion caption", count=3)
+        intents = [{
+            "id": "DEL-TEXT-AND-IMAGES", "action": "replace", "document": "Manuscript",
+            "p_idx": 0, "find": "Mixed deletion caption", "replace": "",
+            "delete_drawings": True, "expected_drawing_count": 3,
+            "intent": "Delete one caption and three drawings in the same paragraph.",
+        }]
+        _plan, reports, verification = self._compile_and_run_lifecycle(intents, body=body)
+        self.assertTrue(verification["passed"], verification)
+        self.assertEqual(verification["targets_verified"], 1)
+        result = reports[0]["results"][0]
+        self.assertEqual(result["deleted_drawing_count"], 3)
+        text_delete_id = result["delete_revision_id"]
+        drawing_delete_ids = result["drawing_delete_revision_ids"]
+        self.assertEqual(drawing_delete_ids, list(range(text_delete_id + 1, text_delete_id + 4)))
+
+        with zipfile.ZipFile(self.output, "r") as archive:
+            marked_root = cli.parse_xml(archive.read("word/document.xml"))
+        deleted_elements = marked_root.findall(".//w:del", {"w": W})
+        deleted_ids = [element.get(qn("id")) for element in deleted_elements]
+        self.assertEqual(len(deleted_ids), 4)
+        self.assertTrue(all(revision_id is not None for revision_id in deleted_ids))
+        self.assertEqual(
+            len(deleted_ids), len(set(deleted_ids)),
+            f"w:del revision IDs must be globally unique; found {deleted_ids!r}",
+        )
+
+    def test_delete_drawings_skips_only_explicit_text_revision_wrappers(self):
+        paragraph = cli.parse_xml((
+            f'<w:p xmlns:w="{W}">'
+            '<w:del w:id="40"><w:r><w:delText>newly deleted text</w:delText></w:r></w:del>'
+            '<w:ins w:id="41"><w:r><w:t>replacement text</w:t></w:r></w:ins>'
+            '<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordpress"/>'
+            '</w:drawing></w:r></w:p>'
+        ).encode("utf-8"))
+        next_rid, deleted_count, deleted_ids = delete_drawings_in_paragraph(
+            paragraph, 1, "Unit Test Author", "2026-12-23T00:00:00Z", 42,
+            allowed_revision_ids=[40, 41],
+        )
+        self.assertEqual((next_rid, deleted_count, deleted_ids), (43, 1, [42]))
+
+        with self.assertRaisesRegex(ValueError, "DRAWING_DELETION_UNSUPPORTED_STRUCTURE"):
+            delete_drawings_in_paragraph(
+                paragraph, 0, "Unit Test Author", "2026-12-23T00:00:00Z", 43,
+                allowed_revision_ids=[42],
+            )
 
     def test_delete_drawings_count_mismatch_fails_closed(self):
         _write_docx(self.source, _drawing_paragraph())

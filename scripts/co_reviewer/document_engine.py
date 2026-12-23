@@ -1757,19 +1757,44 @@ def delete_drawings_in_paragraph(
     author: str,
     date: str,
     start_rid: int,
+    *,
+    allowed_revision_ids: Sequence[int] = (),
 ) -> tuple[int, int, list[int]]:
     """Wrap exact plain drawing runs in native w:del wrappers; never rewrite package parts.
 
     Fail closed on any unexpected structure, text-bearing drawing Run, or count mismatch.
+    Only the exact text-revision wrappers created immediately before this call may be skipped.
     Unused media/relationship parts are intentionally preserved byte-for-byte.
     """
     from .bounded_safe_span import collect_internal_bookmark_ids, is_transparent_paragraph_child
 
     tree_root = para.getroottree().getroot() if para.getparent() is not None else para
     internal_bookmark_ids = collect_internal_bookmark_ids(tree_root)
+    allowed_revision_ids = {str(revision_id) for revision_id in allowed_revision_ids}
+    seen_revision_ids = set()
+    drawing_tags = {qn("drawing"), qn("pict"), qn("object")}
     drawing_runs = []
     for child in list(para):
         if child.tag == qn("pPr") or is_transparent_paragraph_child(child, internal_bookmark_ids):
+            continue
+        # replace_in_paragraph has just created these exact wrappers and returned
+        # the next available RID. Do not broadly allow pre-existing revisions.
+        if (
+            child.tag in {qn("del"), qn("ins")}
+            and child.get(qn("id")) in allowed_revision_ids
+        ):
+            revision_id = child.get(qn("id"))
+            if revision_id in seen_revision_ids or any(node.tag != qn("r") for node in child):
+                raise ValueError(
+                    "DRAWING_DELETION_UNSUPPORTED_STRUCTURE: generated text revision wrapper "
+                    "is duplicated or contains a non-Run child."
+                )
+            if any(node.tag in drawing_tags for node in child.iter()):
+                raise ValueError(
+                    "DRAWING_DELETION_UNSUPPORTED_STRUCTURE: generated text revision wrapper "
+                    "unexpectedly contains a drawing object."
+                )
+            seen_revision_ids.add(revision_id)
             continue
         if child.tag != qn("r"):
             raise ValueError(
@@ -1792,6 +1817,12 @@ def delete_drawings_in_paragraph(
                 "drawing/pict/object and no text can be deleted by this adapter."
             )
         drawing_runs.append(child)
+    if seen_revision_ids != allowed_revision_ids:
+        missing_ids = sorted(allowed_revision_ids - seen_revision_ids)
+        raise ValueError(
+            "DRAWING_DELETION_UNSUPPORTED_STRUCTURE: expected text revision wrapper(s) "
+            f"were not found exactly once: {missing_ids}."
+        )
     if len(drawing_runs) != expected_count:
         raise ValueError(
             f"DRAWING_DELETION_COUNT_MISMATCH: expected {expected_count} drawing run(s), "
@@ -2785,19 +2816,6 @@ def prepare_document(input_file: str, output_file: str, edits: list[dict[str, An
                     authorized_ranges = authorized_ranges_from_format_operations(
                         format_operations, new)
                 text_revision_id = rid
-                drawing_rid = rid
-                if edit.get("delete_drawings") is True:
-                    expected_drawing_count = edit.get("expected_drawing_count")
-                    if (
-                        not isinstance(expected_drawing_count, int)
-                        or isinstance(expected_drawing_count, bool)
-                        or expected_drawing_count < 1
-                    ):
-                        raise ValueError("DRAWING_DELETION_COUNT_REQUIRED: positive expected_drawing_count is required.")
-                    drawing_rid, deleted_drawing_count, drawing_delete_revision_ids = delete_drawings_in_paragraph(
-                        para, expected_drawing_count, author,
-                        datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), rid + 1,
-                    )
                 ok, rid, reason = replace_in_paragraph(
                     para, old, new, author,
                     datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), text_revision_id,
@@ -2813,7 +2831,24 @@ def prepare_document(input_file: str, output_file: str, edits: list[dict[str, An
                         f"Safe edit refused at {part} P[{idx}]: {reason}. "
                         "Target may cross a hyperlink boundary or involve a field, drawing, bookmark, content control or other unsupported complex node."
                     )
-                rid = max(rid, drawing_rid)
+                # Continue the ID sequence from the exact next ID returned by the
+                # text writer; drawing deletion must not assume how many IDs it used.
+                if edit.get("delete_drawings") is True:
+                    expected_drawing_count = edit.get("expected_drawing_count")
+                    if (
+                        not isinstance(expected_drawing_count, int)
+                        or isinstance(expected_drawing_count, bool)
+                        or expected_drawing_count < 1
+                    ):
+                        raise ValueError("DRAWING_DELETION_COUNT_REQUIRED: positive expected_drawing_count is required.")
+                    allowed_text_revision_ids = [delete_revision_id]
+                    if insert_revision_id is not None:
+                        allowed_text_revision_ids.append(insert_revision_id)
+                    rid, deleted_drawing_count, drawing_delete_revision_ids = delete_drawings_in_paragraph(
+                        para, expected_drawing_count, author,
+                        datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), rid,
+                        allowed_revision_ids=allowed_text_revision_ids,
+                    )
                 pass1_inserted_paragraphs.add(idx)
             else:
                 delete_revision_id = None
