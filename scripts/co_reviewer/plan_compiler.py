@@ -15,6 +15,8 @@ from lxml import etree as ET
 from .document_engine import (
     NS,
     _compute_auto_format_map_for_paragraph,
+    build_paragraph_insertion_runs,
+    validate_inserted_run_properties,
     parse_xml,
     validate_replacement_format_map_in_paragraph,
     _script_character,
@@ -494,6 +496,18 @@ def compile_revision_plan(
             action != "insert_paragraph" or type(intent["page_break_before"]) is not bool
         ):
             raise ValueError(f"{item_id}: page_break_before must be a boolean and is only valid for insert_paragraph.")
+        if "format_source_p_idx" in intent and (
+            action != "insert_paragraph"
+            or not isinstance(intent["format_source_p_idx"], int)
+            or isinstance(intent["format_source_p_idx"], bool)
+            or intent["format_source_p_idx"] < 0
+        ):
+            raise ValueError(f"{item_id}: format_source_p_idx must be a non-negative integer and is only valid for insert_paragraph.")
+        normalized_inserted_run_properties = None
+        if "inserted_run_properties" in intent:
+            if action != "insert_paragraph":
+                raise ValueError(f"{item_id}: inserted_run_properties is only valid for insert_paragraph.")
+            normalized_inserted_run_properties = validate_inserted_run_properties(intent["inserted_run_properties"])
         if action not in {"replace", "insert_paragraph"}:
             raise ValueError(f"{item_id}: unsupported action {action!r}.")
         is_paragraph_insertion = action == "insert_paragraph"
@@ -545,6 +559,29 @@ def compile_revision_plan(
                     f"{item_id}: replacement_format_map requires an actual text replacement; "
                     "use a separately scoped FormatChange for format-only edits."
                 )
+        if is_paragraph_insertion and "format_source_p_idx" in intent:
+            with zipfile.ZipFile(input_file, "r") as source_archive:
+                if part not in source_archive.namelist():
+                    raise ValueError(f"{item_id}: format_source_p_idx refers to a missing source part {part!r}.")
+                format_root = parse_xml(source_archive.read(part))
+            format_paragraphs = (
+                format_root.findall(".//w:body//w:p", NS)
+                if part == "word/document.xml" else format_root.findall(".//w:p", NS)
+            )
+            format_source_index = intent["format_source_p_idx"]
+            if format_source_index >= len(format_paragraphs):
+                raise ValueError(f"{item_id}: format_source_p_idx is outside the source part.")
+            format_source_paragraph = format_paragraphs[format_source_index]
+            if format_source_paragraph.getparent() is None or format_source_paragraph.getparent().tag not in {
+                "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}body",
+                "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}tc",
+            }:
+                raise ValueError(f"{item_id}: format source paragraph is not a direct body/table-cell paragraph.")
+            format_source_text = visible_text(format_source_paragraph)
+            build_paragraph_insertion_runs(
+                format_source_paragraph, format_source_text, plain_replace,
+                intent.get("inserted_format_map"),
+            )
         side_ops = canonicalize_explicit_nested_format_ops(intent)
         explicit_ops = list(explicit_ops) + side_ops
         expected_inline_contract = _format_segments_from_ops(
@@ -635,6 +672,8 @@ def compile_revision_plan(
                 str(intent.get("delete_drawings") or ""),
                 str(intent.get("expected_drawing_count") or ""),
                 str(intent["page_break_before"]) if "page_break_before" in intent else "inherit",
+                str(intent.get("format_source_p_idx", "anchor")),
+                json.dumps(normalized_inserted_run_properties, ensure_ascii=False, sort_keys=True),
             ])
             return "TGT-" + hashlib.sha256(seed.encode("utf-8")).hexdigest()[:20]
 
@@ -710,6 +749,10 @@ def compile_revision_plan(
                 targets[-1]["numbering_policy"] = intent["numbering_policy"]
             if "page_break_before" in intent:
                 targets[-1]["page_break_before"] = intent["page_break_before"]
+            if "format_source_p_idx" in intent:
+                targets[-1]["format_source_p_idx"] = intent["format_source_p_idx"]
+            if normalized_inserted_run_properties is not None:
+                targets[-1]["inserted_run_properties"] = normalized_inserted_run_properties
             inserted_format_map = intent.get("inserted_format_map")
             if inserted_format_map is not None:
                 if not isinstance(inserted_format_map, list) or not inserted_format_map:
