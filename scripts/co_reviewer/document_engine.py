@@ -2513,8 +2513,15 @@ def prepare_document(input_file: str, output_file: str, edits: list[dict[str, An
                 continue
     for part, part_edits in groups.items():
         if part not in original: raise ValueError(f"Word XML part not present: {part}")
+        # Keep an immutable source-part view for explicit format-template lookup.
+        # The mutable Apply tree below may be changed by earlier operations.
+        source_root = parse_xml(original[part])
         root = parse_xml(original[part])
         paras = root.findall(".//w:body//w:p", NS) if part == "word/document.xml" else root.findall(".//w:p", NS)
+        source_paras = (
+            source_root.findall(".//w:body//w:p", NS)
+            if part == "word/document.xml" else source_root.findall(".//w:p", NS)
+        )
         pass1_inserted_paragraphs: set[int] = set()
         # Multiple insertions sharing one anchor must keep the authored Plan
         # order. Each subsequent insert in the same anchor/placement group goes
@@ -2743,7 +2750,10 @@ def prepare_document(input_file: str, output_file: str, edits: list[dict[str, An
                     or not 0 <= format_source_p_idx < len(paras)
                 ):
                     raise ValueError("PARAGRAPH_INSERTION_FORMAT_SOURCE_INDEX_INVALID: format_source_p_idx is outside the source part.")
-                source_format_paragraph = paras[format_source_p_idx]
+                source_format_paragraph = (
+                    source_paras[format_source_p_idx]
+                    if "format_source_p_idx" in edit else para
+                )
                 format_parent = source_format_paragraph.getparent()
                 if format_parent is None or format_parent.tag not in {qn("body"), qn("tc")}:
                     raise ValueError(
@@ -2751,11 +2761,15 @@ def prepare_document(input_file: str, output_file: str, edits: list[dict[str, An
                     )
                 from .bounded_safe_span import collect_internal_bookmark_ids, is_transparent_paragraph_child
                 internal_bookmark_ids = collect_internal_bookmark_ids(root)
+                source_internal_bookmark_ids = collect_internal_bookmark_ids(source_root)
                 allowed_children = {qn("pPr"), qn("r")}
-                for candidate_paragraph, label in ((para, "ANCHOR"), (source_format_paragraph, "FORMAT_SOURCE")):
+                for candidate_paragraph, label, candidate_bookmark_ids in (
+                    (para, "ANCHOR", internal_bookmark_ids),
+                    (source_format_paragraph, "FORMAT_SOURCE", source_internal_bookmark_ids),
+                ):
                     if any(
                         child.tag not in allowed_children
-                        and not is_transparent_paragraph_child(child, internal_bookmark_ids)
+                        and not is_transparent_paragraph_child(child, candidate_bookmark_ids)
                         for child in candidate_paragraph
                     ):
                         raise ValueError(
