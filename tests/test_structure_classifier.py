@@ -1165,6 +1165,8 @@ class StructureClassifierTests(unittest.TestCase):
             "displayVerticalDrawingGridEvery",
             "noPunctuationKerning",
             "hdrShapeDefaults",
+            "view",
+            "embedSystemFonts",
         )
         settings_xml = (
             f'<w:settings xmlns:w="{W}">'
@@ -1200,6 +1202,61 @@ class StructureClassifierTests(unittest.TestCase):
         )
         with zipfile.ZipFile(self.docx, "r") as archive:
             self.assertEqual(archive.read("word/settings.xml"), settings_xml)
+
+    def test_view_and_embed_system_fonts_are_preserved_only_in_settings_context(self):
+        body = '<w:p><w:r><w:t>ordinary target text</w:t></w:r></w:p>'
+        settings_xml = (
+            f'<w:settings xmlns:w="{W}">'
+            '<w:view w:val="web"/>'
+            '<w:embedSystemFonts/>'
+            '</w:settings>'
+        ).encode("utf-8")
+        content_types = (
+            f'<Types xmlns="{CT}">'
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            '<Default Extension="xml" ContentType="application/xml"/>'
+            '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+            '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
+            '<Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>'
+            "</Types>"
+        ).encode("utf-8")
+        _write_docx(
+            self.docx, _document(body),
+            extra={"word/settings.xml": settings_xml, "[Content_Types].xml": content_types},
+        )
+        report = classify_docx_structure(self.docx)
+        self.assertEqual(report["package_status"], "READY", report["issues"])
+        settings = [
+            item for item in report["structures"]
+            if item["part"] == "word/settings.xml"
+        ]
+        self.assertEqual({item["element"] for item in settings}, {"view", "embedSystemFonts"})
+        self.assertTrue(all(item["kind"] == "preserved_standard_metadata" for item in settings))
+        self.assertTrue(all(item["status"] == SUPPORTED for item in settings))
+        self.assertTrue(all(item["details"].get("preserve_unchanged") is True for item in settings))
+        self.assertTrue(all(item["details"].get("metadata_context") == "word/settings.xml/w:settings" for item in settings))
+        assert_edit_target_supported(report, part="word/document.xml", paragraph_index=0)
+        with zipfile.ZipFile(self.docx, "r") as archive:
+            self.assertEqual(archive.read("word/settings.xml"), settings_xml)
+
+        misplaced_body = (
+            '<w:p><w:view w:val="web"/><w:embedSystemFonts/>'
+            '<w:r><w:t>ordinary target text</w:t></w:r></w:p>'
+        )
+        _write_docx(self.docx, _document(misplaced_body))
+        misplaced = classify_docx_structure(self.docx)
+        blocked_misplaced = [
+            item for item in misplaced["structures"]
+            if item["kind"] == "misplaced_standard_metadata" and item["status"] == BLOCKED
+        ]
+        self.assertEqual(
+            {item["element"] for item in blocked_misplaced},
+            {"view", "embedSystemFonts"},
+        )
+        with self.assertRaises(StructureClassificationError):
+            assert_edit_target_supported(
+                misplaced, part="word/document.xml", paragraph_index=0
+            )
 
     def test_unknown_or_misplaced_settings_elements_remain_fail_closed(self):
         body = '<w:p><w:r><w:t>ordinary target text</w:t></w:r></w:p>'
