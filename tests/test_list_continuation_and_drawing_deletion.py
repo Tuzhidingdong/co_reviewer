@@ -84,7 +84,6 @@ def _multi_drawing_paragraph(caption: str = "Caption text", count: int = 3) -> s
     )
 
 
-
 class ListContinuationAndDrawingDeletionTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
