@@ -146,6 +146,10 @@ _PRESERVED_SETTINGS_ROOT_ELEMENTS = frozenset({
     "compat",
     "docVars",
     "doNotIncludeSubdocsInStats",
+    # Standard display/font-embedding toggles emitted by Word/WPS as direct
+    # children of w:settings; they carry no editing-permission or revision policy.
+    "view",
+    "embedSystemFonts",
 })
 _PRESERVED_SETTINGS_CHILDREN = {
     "footnotePr": frozenset({"pos", "numFmt", "numStart", "numRestart", "footnote"}),
