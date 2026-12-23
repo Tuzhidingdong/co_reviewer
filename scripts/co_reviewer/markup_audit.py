@@ -1002,6 +1002,17 @@ def _verify_replacement_candidate(
             paragraph_index=target_paragraph_index,
             locator=locator,
         )
+        if len(matches) != 1 and candidate.get("scope") == "plan_replace" and target.get("paragraph_index") is not None:
+            # Paragraph insertions shift source-relative paragraph indices in the
+            # delivered DOCX. Re-bind only by exact text + part + global uniqueness.
+            matches = _locate_visible_text(
+                paragraphs_by_path[doc["path"]],
+                expected,
+                part=target.get("part"),
+                paragraph_anchor=target.get("paragraph_anchor"),
+                paragraph_index=None,
+                locator=locator,
+            )
         if len(matches) != 1:
             return False, (
                 f"Expected visible text must resolve uniquely inside the bound target paragraph "

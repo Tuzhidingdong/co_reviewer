@@ -1657,8 +1657,14 @@ def build_paragraph_insertion_runs(
     anchor_end = anchor_start + len(anchor_text)
     source_records: list[tuple[int, int, ET.Element, str]] = []
     cursor = 0
+    from .bounded_safe_span import collect_internal_bookmark_ids, is_transparent_paragraph_child
+    internal_bookmark_ids = collect_internal_bookmark_ids(paragraph.getroottree().getroot())
     allowed_children = {qn("pPr"), qn("r"), qn("proofErr")}
-    if any(child.tag not in allowed_children for child in paragraph):
+    if any(
+        child.tag not in allowed_children
+        and not is_transparent_paragraph_child(child, internal_bookmark_ids)
+        for child in paragraph
+    ):
         raise ValueError("PARAGRAPH_INSERTION_UNSUPPORTED_ANCHOR: source has non-plain Word structures.")
     for child in paragraph:
         if child.tag == qn("r"):
@@ -1744,6 +1750,62 @@ def revision_wrapper(kind: str, rid: int, author: str, date: str, runs: list[ET.
     for run in runs:
         wrapper.append(run)
     return wrapper
+
+def delete_drawings_in_paragraph(
+    para: ET.Element,
+    expected_count: int,
+    author: str,
+    date: str,
+    start_rid: int,
+) -> tuple[int, int, list[int]]:
+    """Wrap exact plain drawing runs in native w:del wrappers; never rewrite package parts.
+
+    Fail closed on any unexpected structure, text-bearing drawing Run, or count mismatch.
+    Unused media/relationship parts are intentionally preserved byte-for-byte.
+    """
+    from .bounded_safe_span import collect_internal_bookmark_ids, is_transparent_paragraph_child
+
+    tree_root = para.getroottree().getroot() if para.getparent() is not None else para
+    internal_bookmark_ids = collect_internal_bookmark_ids(tree_root)
+    drawing_runs = []
+    for child in list(para):
+        if child.tag == qn("pPr") or is_transparent_paragraph_child(child, internal_bookmark_ids):
+            continue
+        if child.tag != qn("r"):
+            raise ValueError(
+                "DRAWING_DELETION_UNSUPPORTED_STRUCTURE: target paragraph contains a "
+                "non-transparent, non-Run child."
+            )
+        content = [node for node in child if node.tag != qn("rPr")]
+        if not content:
+            continue
+        drawing_tags = {qn("drawing"), qn("pict"), qn("object")}
+        if not any(node.tag in drawing_tags for node in content):
+            continue  # ordinary Run; text deletion is handled by the exact replace operation
+        if (
+            len(content) != 1
+            or content[0].tag not in drawing_tags
+            or run_plain_text(child)
+        ):
+            raise ValueError(
+                "DRAWING_DELETION_UNSUPPORTED_RUN: only a plain Run containing exactly one "
+                "drawing/pict/object and no text can be deleted by this adapter."
+            )
+        drawing_runs.append(child)
+    if len(drawing_runs) != expected_count:
+        raise ValueError(
+            f"DRAWING_DELETION_COUNT_MISMATCH: expected {expected_count} drawing run(s), "
+            f"observed {len(drawing_runs)}."
+        )
+    rid = start_rid
+    drawing_delete_revision_ids = []
+    for run in drawing_runs:
+        position = para.index(run)
+        para.remove(run)
+        para.insert(position, revision_wrapper("del", rid, author, date, [run]))
+        drawing_delete_revision_ids.append(rid)
+        rid += 1
+    return rid, len(drawing_runs), drawing_delete_revision_ids
 
 def replace_in_paragraph(
     para: ET.Element, old: str, new: str, author: str, date: str, next_id: int,
@@ -2506,16 +2568,48 @@ def prepare_document(input_file: str, output_file: str, edits: list[dict[str, An
                         "PARAGRAPH_INSERTION_UNSUPPORTED_PARENT: anchor paragraph must be a direct child "
                         "of w:body or w:tc; content controls and nested containers remain fail-closed."
                     )
-                allowed_children = {qn("pPr"), qn("r"), qn("proofErr")}
-                if any(child.tag not in allowed_children for child in para):
+                from .bounded_safe_span import collect_internal_bookmark_ids, is_transparent_paragraph_child
+                internal_bookmark_ids = collect_internal_bookmark_ids(root)
+                allowed_children = {qn("pPr"), qn("r")}
+                if any(
+                    child.tag not in allowed_children
+                    and not is_transparent_paragraph_child(child, internal_bookmark_ids)
+                    for child in para
+                ):
                     raise ValueError(
                         "PARAGRAPH_INSERTION_UNSUPPORTED_ANCHOR: format source contains non-plain Word structures."
                     )
-                source_ppr = para.find("w:pPr", NS)
-                if source_ppr is not None and source_ppr.find("w:numPr", NS) is not None:
+                numbering_policy = edit.get("numbering_policy")
+                if numbering_policy is not None and numbering_policy not in {"none", "inherit"}:
                     raise ValueError(
-                        "PARAGRAPH_INSERTION_NUMBERING_AMBIGUOUS: numbered/list paragraphs need an explicit list-continuation adapter."
+                        "PARAGRAPH_INSERTION_NUMBERING_POLICY_INVALID: numbering_policy must be 'none' or 'inherit'."
                     )
+                source_ppr = para.find("w:pPr", NS)
+                source_numpr = source_ppr.find("w:numPr", NS) if source_ppr is not None else None
+                if source_numpr is not None and numbering_policy is None:
+                    raise ValueError(
+                        "PARAGRAPH_INSERTION_NUMBERING_AMBIGUOUS: numbered/list paragraphs need an explicit "
+                        "numbering_policy ('none' or 'inherit') for deterministic list continuation."
+                    )
+                if numbering_policy == "inherit":
+                    if source_numpr is None:
+                        raise ValueError(
+                            "PARAGRAPH_INSERTION_NUMBERING_INHERIT_REQUIRES_NUMBERED_ANCHOR: "
+                            "numbering_policy='inherit' requires an anchor with w:numPr."
+                        )
+                    numpr_children = list(source_numpr)
+                    if (
+                        not numpr_children
+                        or any(
+                            node.tag not in {qn("ilvl"), qn("numId")}
+                            or node.get(qn("val")) is None
+                            for node in numpr_children
+                        )
+                    ):
+                        raise ValueError(
+                            "PARAGRAPH_INSERTION_NUMBERING_UNSUPPORTED: only simple w:ilvl/w:numPr "
+                            "numbering can be inherited deterministically."
+                        )
                 normalized_inserted_text = normalize_script_characters(new)
                 inserted_runs, inserted_format_map_resolution = build_paragraph_insertion_runs(
                     para, old, new, edit.get("inserted_format_map")
@@ -2535,7 +2629,13 @@ def prepare_document(input_file: str, output_file: str, edits: list[dict[str, An
                         )
                 inserted_paragraph = ET.Element(qn("p"))
                 if source_ppr is not None:
-                    inserted_paragraph.append(copy.deepcopy(source_ppr))
+                    inserted_ppr = copy.deepcopy(source_ppr)
+                    if numbering_policy == "none":
+                        existing_numpr = inserted_ppr.find("w:numPr", NS)
+                        if existing_numpr is not None:
+                            inserted_ppr.remove(existing_numpr)
+                    if len(inserted_ppr):
+                        inserted_paragraph.append(inserted_ppr)
                 # Paragraph-level formatting is copied separately through pPr.
                 # Character-level formatting comes only from the approved insertion map
                 # or the explicit uniform-format fallback, never an implicit first Run.
@@ -2616,6 +2716,7 @@ def prepare_document(input_file: str, output_file: str, edits: list[dict[str, An
                     "revision_item_id", "reviewer", "document", "location", "operation_id",
                     "source_comment_ids", "author_decision_ref", "location_phrase",
                     "target_index", "target_id", "supersedes_target_ids", "repair_class",
+                    "numbering_policy", "delete_drawings", "expected_drawing_count",
                 ):
                     if metadata_key in edit:
                         edit_result[metadata_key] = edit[metadata_key]
@@ -2668,6 +2769,8 @@ def prepare_document(input_file: str, output_file: str, edits: list[dict[str, An
                 )
 
             # Pass 1: Text replacement (when old != new)
+            deleted_drawing_count = 0
+            drawing_delete_revision_ids = []
             if old != new:
                 if replacement_format_map is None and auto_inherit_format_map:
                     replacement_format_map = _compute_auto_format_map_for_paragraph(para, old, new)
@@ -2681,9 +2784,23 @@ def prepare_document(input_file: str, output_file: str, edits: list[dict[str, An
                 if authorized_ranges is None:
                     authorized_ranges = authorized_ranges_from_format_operations(
                         format_operations, new)
+                text_revision_id = rid
+                drawing_rid = rid
+                if edit.get("delete_drawings") is True:
+                    expected_drawing_count = edit.get("expected_drawing_count")
+                    if (
+                        not isinstance(expected_drawing_count, int)
+                        or isinstance(expected_drawing_count, bool)
+                        or expected_drawing_count < 1
+                    ):
+                        raise ValueError("DRAWING_DELETION_COUNT_REQUIRED: positive expected_drawing_count is required.")
+                    drawing_rid, deleted_drawing_count, drawing_delete_revision_ids = delete_drawings_in_paragraph(
+                        para, expected_drawing_count, author,
+                        datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), rid + 1,
+                    )
                 ok, rid, reason = replace_in_paragraph(
                     para, old, new, author,
-                    datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), rid,
+                    datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), text_revision_id,
                     replacement_format_map=replacement_format_map,
                     allow_format_flatten=allow_format_flatten,
                     auto_inherit_format_map=auto_inherit_format_map,
@@ -2696,6 +2813,7 @@ def prepare_document(input_file: str, output_file: str, edits: list[dict[str, An
                         f"Safe edit refused at {part} P[{idx}]: {reason}. "
                         "Target may cross a hyperlink boundary or involve a field, drawing, bookmark, content control or other unsupported complex node."
                     )
+                rid = max(rid, drawing_rid)
                 pass1_inserted_paragraphs.add(idx)
             else:
                 delete_revision_id = None
@@ -2819,6 +2937,8 @@ def prepare_document(input_file: str, output_file: str, edits: list[dict[str, An
                 "part": part, "p_idx": idx, "find": old, "replace": new,
                 "status": "applied", "delete_revision_id": delete_revision_id,
                 "insert_revision_id": insert_revision_id,
+                "deleted_drawing_count": deleted_drawing_count,
+                "drawing_delete_revision_ids": drawing_delete_revision_ids,
                 "inserted_text": old if old == new and format_operations else normalize_script_characters(new),
                 "inserted_run_formats": inserted_run_formats,
                 "inserted_run_format_signatures": inserted_run_format_signatures,
@@ -2837,7 +2957,7 @@ def prepare_document(input_file: str, output_file: str, edits: list[dict[str, An
                     "token_lock": contract["token_lock"],
                 }
             }
-            for metadata_key in ("revision_item_id", "reviewer", "document", "location", "operation_id", "source_comment_ids", "author_decision_ref", "location_phrase", "target_index", "action", "anchor_text", "position", "inserted_text", "revision_scoped_format_change"):
+            for metadata_key in ("revision_item_id", "reviewer", "document", "location", "operation_id", "source_comment_ids", "author_decision_ref", "location_phrase", "target_index", "action", "anchor_text", "position", "inserted_text", "revision_scoped_format_change", "numbering_policy", "delete_drawings", "expected_drawing_count"):
                 if metadata_key in edit:
                     edit_result[metadata_key] = edit[metadata_key]
             edit_results.append(edit_result)
