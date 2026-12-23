@@ -15,7 +15,7 @@ if str(SCRIPTS) not in sys.path:
 
 import co_reviewer_cli as cli
 from co_reviewer.identity import sha256_file
-from co_reviewer.document_engine import W, prepare_document, qn
+from co_reviewer.document_engine import W, delete_drawings_in_paragraph, prepare_document, qn
 from co_reviewer.working_view import accepted_view_docx_bytes
 from co_reviewer.plan_compiler import compile_revision_plan
 
@@ -245,6 +245,26 @@ class ListContinuationAndDrawingDeletionTests(unittest.TestCase):
             len(deleted_ids), len(set(deleted_ids)),
             f"w:del revision IDs must be globally unique; found {deleted_ids!r}",
         )
+
+    def test_delete_drawings_skips_only_explicit_text_revision_wrappers(self):
+        paragraph = cli.parse_xml((
+            f'<w:p xmlns:w="{W}">'
+            '<w:del w:id="40"><w:r><w:delText>newly deleted text</w:delText></w:r></w:del>'
+            '<w:ins w:id="41"><w:r><w:t>replacement text</w:t></w:r></w:ins>'
+            '<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordpress"/>'
+            '</w:drawing></w:r></w:p>'
+        ).encode("utf-8"))
+        next_rid, deleted_count, deleted_ids = delete_drawings_in_paragraph(
+            paragraph, 1, "Unit Test Author", "2026-12-23T00:00:00Z", 42,
+            allowed_revision_ids=[40, 41],
+        )
+        self.assertEqual((next_rid, deleted_count, deleted_ids), (43, 1, [42]))
+
+        with self.assertRaisesRegex(ValueError, "DRAWING_DELETION_UNSUPPORTED_STRUCTURE"):
+            delete_drawings_in_paragraph(
+                paragraph, 0, "Unit Test Author", "2026-12-23T00:00:00Z", 43,
+                allowed_revision_ids=[42],
+            )
 
     def test_delete_drawings_count_mismatch_fails_closed(self):
         _write_docx(self.source, _drawing_paragraph())
