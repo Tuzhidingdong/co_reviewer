@@ -40,7 +40,6 @@ Delegation and token rule: deterministic parsing, inventory, schema checks and m
 - In an editing session, it MUST NOT modify `co_reviewer` repository source, create or merge PRs, or overwrite the locally deployed Skill/workflow directory.
 - Any engineering change must use an independent development branch as a Draft PR, independent code review, and isolated acceptance before merge and deployment.
 
-
 ### Track Changes author identity
 
 - The default native Word Track Changes author is exactly `Wang Chunli`.
