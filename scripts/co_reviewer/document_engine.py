@@ -2785,19 +2785,6 @@ def prepare_document(input_file: str, output_file: str, edits: list[dict[str, An
                     authorized_ranges = authorized_ranges_from_format_operations(
                         format_operations, new)
                 text_revision_id = rid
-                drawing_rid = rid
-                if edit.get("delete_drawings") is True:
-                    expected_drawing_count = edit.get("expected_drawing_count")
-                    if (
-                        not isinstance(expected_drawing_count, int)
-                        or isinstance(expected_drawing_count, bool)
-                        or expected_drawing_count < 1
-                    ):
-                        raise ValueError("DRAWING_DELETION_COUNT_REQUIRED: positive expected_drawing_count is required.")
-                    drawing_rid, deleted_drawing_count, drawing_delete_revision_ids = delete_drawings_in_paragraph(
-                        para, expected_drawing_count, author,
-                        datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), rid + 1,
-                    )
                 ok, rid, reason = replace_in_paragraph(
                     para, old, new, author,
                     datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), text_revision_id,
@@ -2813,7 +2800,20 @@ def prepare_document(input_file: str, output_file: str, edits: list[dict[str, An
                         f"Safe edit refused at {part} P[{idx}]: {reason}. "
                         "Target may cross a hyperlink boundary or involve a field, drawing, bookmark, content control or other unsupported complex node."
                     )
-                rid = max(rid, drawing_rid)
+                # Continue the ID sequence from the exact next ID returned by the
+                # text writer; drawing deletion must not assume how many IDs it used.
+                if edit.get("delete_drawings") is True:
+                    expected_drawing_count = edit.get("expected_drawing_count")
+                    if (
+                        not isinstance(expected_drawing_count, int)
+                        or isinstance(expected_drawing_count, bool)
+                        or expected_drawing_count < 1
+                    ):
+                        raise ValueError("DRAWING_DELETION_COUNT_REQUIRED: positive expected_drawing_count is required.")
+                    rid, deleted_drawing_count, drawing_delete_revision_ids = delete_drawings_in_paragraph(
+                        para, expected_drawing_count, author,
+                        datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), rid,
+                    )
                 pass1_inserted_paragraphs.add(idx)
             else:
                 delete_revision_id = None
