@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -95,7 +96,7 @@ class StartCoReviewerRoundTests(unittest.TestCase):
         round_root = next(self.workspace_parent.iterdir())
         manifest = json.loads((round_root / "round_manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["mode"], "instruction_only")
-        self.assertEqual(manifest["source_instruction"]["path"], str(instructions.resolve()))
+        self.assertTrue(os.path.samefile(manifest["source_instruction"]["path"], instructions))
         self.assertEqual(manifest["source_instruction"]["sha256"], originals[instructions])
         self.assertEqual(manifest["source_instruction"]["file_sha256"], originals[instructions])
         for name in ("Manuscript.docx", "SI.docx", "CoverLetter.docx", "Instructions.txt"):
