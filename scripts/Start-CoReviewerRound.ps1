@@ -258,10 +258,11 @@ foreach ($baselineRow in $revisionBaselineRows) {
     $revisionBaselineHashes[$baselineRow.role] = $baselineRow.report_sha256
 }
 
+$roundMode = if ($reviewersCopy) { "reviewer_response" } else { "instruction_only" }
 $manifest = [ordered]@{
     schema_version = "1.0"
     review_round_id = $roundId
-    mode = if ($reviewersCopy) { "reviewer_response" } else { "instruction_only" }
+    mode = $roundMode
     created_at = (Get-Date).ToUniversalTime().ToString("o")
     workspace = $workspace
     source_instruction = $sourceInstruction
