@@ -129,13 +129,19 @@ class InstructionPipelineFixture:
                     **rows[0],
                     "task_id": "T-MAN",
                     "status": "planned",
-                    "revision_targets": [{"revision_item_id": "T-MAN", "target_index": 0}],
+                    "revision_targets": [
+                        {"revision_item_id": "T-MAN", "target_index": 0},
+                        {"revision_item_id": "T-MAN", "target_index": 1},
+                    ],
                 },
                 {
                     **rows[1],
                     "task_id": "T-SI",
                     "status": "planned",
-                    "revision_targets": [{"revision_item_id": "T-SI", "target_index": 0}],
+                    "revision_targets": [
+                        {"revision_item_id": "T-SI", "target_index": 0},
+                        {"revision_item_id": "T-SI", "target_index": 1},
+                    ],
                 },
             ],
         }
@@ -151,7 +157,9 @@ class InstructionPipelineFixture:
             "reviewed_requirement_ids": ["REQ-T-MAN-EDIT", "REQ-T-SI-EDIT"],
             "reviewed_target_refs": [
                 {"revision_item_id": "T-MAN", "target_index": 0},
+                {"revision_item_id": "T-MAN", "target_index": 1},
                 {"revision_item_id": "T-SI", "target_index": 0},
+                {"revision_item_id": "T-SI", "target_index": 1},
             ],
             "unresolved_conflicts": [],
             "uncovered_requirements": [],
