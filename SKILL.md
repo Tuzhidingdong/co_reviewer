@@ -94,6 +94,17 @@ On Windows, start a round workspace from the repository root. This copies the su
   -PythonExe "<path-to-python.exe>"
 ```
 
+For an instruction-only round without a reviewer-comments DOCX, supply the source TXT/MD/DOCX instruction file and the target documents. Cover Letter is optional:
+
+```powershell
+.\scripts\Start-CoReviewerRound.ps1 `
+  -InstructionsFile "<path-to-author-instructions.txt>" `
+  -ManuscriptDocx "<path-to-manuscript.docx>" `
+  -SupportingInformationDocx "<path-to-supporting-information.docx>" `
+  -CoverLetterDocx "<path-to-cover-letter.docx>" `
+  -PythonExe "<path-to-python.exe>"
+```
+
 Copy the exact `[WORKSPACE]` path printed by the starter into `$roundRoot`. Its `round_manifest.json` gives the exact input copies, hashes, inventory/audit paths and standard directories. Supporting Information is optional. The workspace is unique; the starter refuses to reuse an existing round folder. On non-Windows systems, create the same folder structure and call the `audit` CLI directly, directing every output into the round's `reports/` folder.
 
 The starter runs the same `audit` command once. The command parses each source DOCX once per SHA-256/version and stores the resulting paragraph/comment/Run-format inventory in the local cache. The deterministic audit then reuses those inventories for native comment anchors, cross-document matching and figure/table consistency. It does not send entire DOCX files to the model.

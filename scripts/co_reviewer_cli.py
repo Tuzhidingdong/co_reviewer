@@ -6602,10 +6602,28 @@ def _validate_active_workflow_audit_sources(args, workflow_ledger_path: str | Pa
 
 
 def _inspect_selected_files(args):
-    files = [("Reviewers", args.rev), ("Manuscript", args.man), ("SI", args.si)]
+    files = [
+        ("Reviewers", getattr(args, "rev", None)),
+        ("Manuscript", getattr(args, "man", None)),
+        ("SI", getattr(args, "si", None)),
+        ("CoverLetter", getattr(args, "cover_letter", None)),
+    ]
     selected = [(role, path) for role, path in files if path]
+    instructions_file = getattr(args, "instructions", None)
+    if instructions_file:
+        instruction_path = Path(instructions_file).expanduser().resolve()
+        if not instruction_path.is_file():
+            raise ValueError(f"Instructions file does not exist: {instruction_path}")
+        if instruction_path.suffix.casefold() not in {".txt", ".md", ".docx"}:
+            raise ValueError("Instructions file must use .txt, .md or .docx.")
+        if instruction_path.suffix.casefold() == ".docx":
+            selected.append(("Instructions", str(instruction_path)))
     if not selected:
-        raise ValueError("Provide at least one of --rev, --man or --si.")
+        raise ValueError("Provide at least one DOCX input with --reviewers, --manuscript, --si or --cover-letter.")
+    if not getattr(args, "rev", None) and not any(
+        getattr(args, name, None) for name in ("man", "si", "cover_letter")
+    ):
+        raise ValueError("Instruction-only audit requires at least one target DOCX: --manuscript, --si or --cover-letter.")
     usage_ledger = getattr(args, "usage_ledger", None)
     if usage_ledger:
         validate_inspection_artifact_paths(
@@ -6628,7 +6646,7 @@ def _inspect_selected_files(args):
             raise ValueError(
                 f"{role} changed during active Workflow Ledger SHA verification/inspection; refusing to audit a different document version."
             )
-        if role in {"Manuscript", "SI"}:
+        if role in {"Manuscript", "SI", "CoverLetter", "Instructions"}:
             baseline = inspect_clean_baseline(
                 path,
                 allow_tracked_text_revisions=role in active_expected_hashes,
@@ -6811,7 +6829,15 @@ def cmd_inspect_docx_structure(args):
 
 
 def cmd_audit(args):
-    source_paths = [path for path in (args.rev, args.man, args.si) if path]
+    source_paths = [
+        path for path in (
+            getattr(args, "rev", None),
+            getattr(args, "man", None),
+            getattr(args, "si", None),
+            getattr(args, "cover_letter", None),
+            getattr(args, "instructions", None),
+        ) if path
+    ]
     output_paths = [args.out, args.audit_md_out, args.audit_out, args.decision_queue_out]
     output_paths.extend([args.json_out] if args.json_out else [])
     active_workflow_ledger = getattr(args, "active_workflow_ledger", None)
@@ -6826,7 +6852,17 @@ def cmd_audit(args):
         )
     validate_inspection_artifact_paths(source_paths, output_paths)
     reports, cache = _inspect_selected_files(args)
+    mode = "instruction_only" if not getattr(args, "rev", None) else "reviewer_response"
+    for report in reports:
+        report["mode"] = mode
     audit = build_review_audit(reports)
+    audit["mode"] = mode
+    instruction_source = getattr(args, "instructions", None)
+    if instruction_source:
+        audit["source_instruction"] = {
+            "path": str(Path(instruction_source).expanduser().resolve()),
+            "sha256": sha256_file(instruction_source),
+        }
     decision_queue = build_decision_queue(reports, audit, getattr(args, "comment_ids", None))
     write_reports(reports, args.out, args.json_out or None, max(1, args.max_items_per_section))
     write_audit_markdown(audit, args.audit_md_out)
@@ -13451,7 +13487,11 @@ def build_parser():
     cp.add_argument("--document", nargs="+", required=True, help="PACKAGE_PATH=DOCX_PATH entries.")
     cp.set_defaults(func=cmd_commit_document_package)
     au = sub.add_parser("audit", help="Inspect once, reuse hash-bound caches, match comments and audit figure/table references.")
-    au.add_argument("--rev"); au.add_argument("--man"); au.add_argument("--si")
+    au.add_argument("--rev", "--reviewers", dest="rev")
+    au.add_argument("--man", "--manuscript", dest="man")
+    au.add_argument("--si")
+    au.add_argument("--cover-letter", dest="cover_letter")
+    au.add_argument("--instructions", help="Source instruction file (.txt, .md or .docx); DOCX instructions are also inventoried.")
     au.add_argument("--comment-author", default=None)
     au.add_argument("--out", default="workspace_digest.md")
     au.add_argument("--json-out", default="workspace_inventory.json")
