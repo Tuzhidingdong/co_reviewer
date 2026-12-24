@@ -498,5 +498,45 @@ class ReviewAuditTests(unittest.TestCase):
         self.assertEqual(resolutions, ["resolved_cross_document", "no_caption_in_workspace"])
 
 
+    def test_instruction_only_audit_inventories_manuscript_si_and_cover_letter(self):
+        manuscript = self.root / "Manuscript.docx"
+        si = self.root / "SI.docx"
+        cover_letter = self.root / "CoverLetter.docx"
+        instructions = self.root / "instructions.txt"
+        write_docx(manuscript, [[("text", "Manuscript source paragraph.")]])
+        write_docx(si, [[("text", "Supporting information source paragraph.")]])
+        write_docx(cover_letter, [[("text", "Cover letter source paragraph.")]])
+        instructions.write_text("Please revise the manuscript and cover letter.", encoding="utf-8")
+
+        args = cli.build_parser().parse_args([
+            "audit", "--instructions", str(instructions),
+            "--manuscript", str(manuscript), "--si", str(si),
+            "--cover-letter", str(cover_letter),
+            "--out", str(self.root / "workspace_digest.md"),
+            "--json-out", str(self.root / "workspace_inventory.json"),
+            "--audit-md-out", str(self.root / "review_audit_report.md"),
+            "--audit-out", str(self.root / "review_audit_report.json"),
+            "--decision-queue-out", str(self.root / "review_decision_queue.json"),
+            "--cache-dir", str(self.root / ".cache"),
+        ])
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.cmd_audit(args), 0)
+
+        inventory = json.loads((self.root / "workspace_inventory.json").read_text(encoding="utf-8"))
+        audit = json.loads((self.root / "review_audit_report.json").read_text(encoding="utf-8"))
+        self.assertEqual({row["role"] for row in inventory}, {"Manuscript", "SI", "CoverLetter"})
+        self.assertTrue(all(row["mode"] == "instruction_only" for row in inventory))
+        self.assertEqual(audit["mode"], "instruction_only")
+        self.assertEqual(audit["comment_count"], 0)
+        self.assertEqual(audit["comment_matches"], [])
+        self.assertEqual(audit["source_instruction"]["path"], str(instructions.resolve()))
+        self.assertEqual(
+            audit["source_instruction"]["sha256"],
+            __import__("hashlib").sha256(instructions.read_bytes()).hexdigest(),
+        )
+        self.assertIn("Mode: instruction_only", (self.root / "review_audit_report.md").read_text(encoding="utf-8"))
+        self.assertTrue((self.root / "review_decision_queue.json").is_file())
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -713,7 +713,10 @@ def audit_figure_table_numbering(reports: list[dict[str, Any]]) -> dict[str, Any
 
 def build_review_audit(reports: list[dict[str, Any]]) -> dict[str, Any]:
     reviewer_reports = [item for item in reports if item.get("role") == "Reviewers"]
-    target_reports = [item for item in reports if item.get("role") in {"Manuscript", "SI"}]
+    target_reports = [
+        item for item in reports
+        if item.get("role") in {"Manuscript", "SI", "CoverLetter"}
+    ]
     matches = []
     for reviewer_report in reviewer_reports:
         matches.extend(match_comments_to_documents(reviewer_report, target_reports))
@@ -721,6 +724,7 @@ def build_review_audit(reports: list[dict[str, Any]]) -> dict[str, Any]:
     counts = Counter(item["target_status"] for item in matches)
     return {
         "schema_version": "1.0",
+        "mode": "reviewer_response" if reviewer_reports else "instruction_only",
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "source_files": [
             {"role": item.get("role"), "file": item.get("file"), "sha256": item.get("source_sha256")}
@@ -875,6 +879,7 @@ def write_audit_markdown(audit: dict[str, Any], path: str | Path) -> None:
         "# Co_Reviewer Deterministic Review Audit",
         "",
         f"Generated: {audit.get('generated_at_utc', '')}",
+        f"Mode: {audit.get('mode', 'reviewer_response')}",
         f"Reviewer comments: {audit.get('comment_count', 0)}",
         "",
         "## Comment-to-document matching",
