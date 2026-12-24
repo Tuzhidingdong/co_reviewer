@@ -13758,6 +13758,8 @@ def build_parser():
     st = sub.add_parser("status", help="Summarize revision item states without editing documents.")
     st.add_argument("--plan", required=True)
     st.set_defaults(func=cmd_status)
+    from co_reviewer.instruction_pipeline import add_instruction_pipeline_commands
+    add_instruction_pipeline_commands(sub)
     return p
 
 def main(argv=None):
